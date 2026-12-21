@@ -204,7 +204,12 @@ export async function resetPlayersToLocalSeed() {
 
 export async function loadGameState() {
   const state = await idbGet(KEY_GAME_STATE);
-  return state || { completedIds: [], inProgressId: null };
+  return {
+    completedIds: Array.isArray(state?.completedIds) ? state.completedIds : [],
+    inProgressId: state?.inProgressId || null,
+    sessions: state?.sessions && typeof state.sessions === 'object' ? state.sessions : {},
+    results: state?.results && typeof state.results === 'object' ? state.results : {}
+  };
 }
 
 export async function saveGameState(state) {

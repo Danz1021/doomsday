@@ -5,7 +5,9 @@ import {
   getSavedEcoMode,
   saveEcoMode,
   loadPlayers,
-  loadGameState
+  savePlayers,
+  loadGameState,
+  saveGameState
 } from './storage.js';
 import {
   initThreeStage,
@@ -17,6 +19,8 @@ import {
   getAvatarSrc
 } from './players-ui.js';
 import { createAudioController } from './audio.js';
+import { createVoiceController } from './sfx-voice.js';
+import { createGameEngine } from './game-engine.js';
 
 const state = {
   view: 'lobby', // 'lobby' | 'players'
@@ -102,8 +106,10 @@ function switchView(nextView) {
   state.view = nextView;
   document.getElementById('viewLobby').classList.toggle('is-active', nextView === 'lobby');
   document.getElementById('viewPlayers').classList.toggle('is-active', nextView === 'players');
+  document.getElementById('viewGameStage').classList.toggle('is-active', nextView === 'game');
   document.getElementById('dockLobbyBtn').classList.toggle('is-current', nextView === 'lobby');
   document.getElementById('dockPlayersBtn').classList.toggle('is-current', nextView === 'players');
+  document.querySelector('.dock-wrap').style.display = nextView === 'game' ? 'none' : 'flex';
   window.scrollTo({ top: 0, behavior: 'smooth' });
   if (nextView === 'lobby' && state.ecoMode) {
     requestAnimationFrame(() => renderStaticAll());
@@ -613,6 +619,75 @@ async function boot() {
     }
   });
 
+  const voiceCtrl = createVoiceController({
+    onDuckBgm: (duck) => audioCtrl.setDucked(duck),
+    showToast
+  });
+
+  const gameEngine = createGameEngine({
+    getState: () => state,
+    voiceCtrl,
+    onSaveSession: async (gameId, sessionData) => {
+      state.gameState.sessions = state.gameState.sessions || {};
+      state.gameState.sessions[gameId] = sessionData;
+      if (!state.gameState.completedIds.includes(gameId)) {
+        state.gameState.inProgressId = gameId;
+      }
+      await saveGameState(state.gameState);
+      renderLobbyGrid();
+      renderDockAndProgress();
+    },
+    onCommitResult: async (gameId, settlement) => {
+      // 1. 標記該關已完成（不重複累加）
+      if (!state.gameState.completedIds.includes(gameId)) {
+        state.gameState.completedIds.push(gameId);
+      }
+      if (state.gameState.inProgressId === gameId) {
+        state.gameState.inProgressId = null;
+      }
+      state.gameState.results = state.gameState.results || {};
+      state.gameState.results[gameId] = {
+        committedAt: new Date().toISOString(),
+        entries: settlement.entries,
+        playerResults: settlement.playerResults
+      };
+      await saveGameState(state.gameState);
+
+      // 2. 依字串 id 更新每位玩家的本關積分紀錄（覆寫該關，避免重複加總）
+      const updatedPlayers = state.players.map(p => {
+        const res = settlement.playerResults[p.id];
+        if (!res) return p;
+        return {
+          ...p,
+          scores: {
+            ...(p.scores || {}),
+            [gameId]: {
+              role: res.role,
+              rank: res.rank,
+              points: res.points,
+              rawScore: res.rawScore,
+              teamName: res.teamName,
+              hostId: res.hostId
+            }
+          }
+        };
+      });
+      state.players = await savePlayers(updatedPlayers, state.playersSource);
+
+      playersCtrl.render();
+      renderLobbyGrid();
+      renderDockAndProgress();
+      switchView('lobby');
+      showToast(`GAME ${gameId} 已完成結算並寫入個人積分！`);
+    },
+    onExitToLobby: () => {
+      renderLobbyGrid();
+      renderDockAndProgress();
+      switchView('lobby');
+    },
+    showToast
+  });
+
   applyTheme(state.theme);
   renderDockAndProgress();
   playersCtrl.render();
@@ -626,7 +701,7 @@ async function boot() {
     if (remaining > 0) {
       showToast(`尚餘 ${remaining} 關未完成，六關全數結束後自動解鎖總排行榜`);
     } else {
-      showToast('總排行榜即將揭曉！');
+      showToast('六關全數完成！總排行榜與頒獎儀式即將揭曉');
     }
   });
 
@@ -642,8 +717,11 @@ async function boot() {
     if (e.target.id === 'gameModal') closeGameModal();
   });
   document.getElementById('gmStartBtn').addEventListener('click', () => {
+    const targetId = state.activeModalGameId;
     closeGameModal();
-    showToast('關卡流程尚在逐關核對中，將依序實作 GAME 01–06');
+    if (!targetId) return;
+    switchView('game');
+    gameEngine.openGame(targetId);
   });
 
   // 背景分頁自動暫停所有 WebGL 與 Canvas 動畫，切回再恢復
