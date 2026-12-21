@@ -1,0 +1,74 @@
+[
+  {
+    "id": "01",
+    "name": "Amy",
+    "avatar": "assets/avatars/01.png",
+    "cardTheme": "mastermind"
+  },
+  {
+    "id": "02",
+    "name": "老劉",
+    "avatar": "assets/avatars/02.png",
+    "cardTheme": "trojan"
+  },
+  {
+    "id": "03",
+    "name": "Mita",
+    "avatar": "assets/avatars/03.png",
+    "cardTheme": "starlight"
+  },
+  {
+    "id": "04",
+    "name": "老鄭",
+    "avatar": "assets/avatars/04.png",
+    "cardTheme": "mystic"
+  },
+  {
+    "id": "05",
+    "name": "Sunny",
+    "avatar": "assets/avatars/05.png",
+    "cardTheme": "sunbeam"
+  },
+  {
+    "id": "06",
+    "name": "師傅",
+    "avatar": "assets/avatars/06.png",
+    "cardTheme": "zenmaster"
+  },
+  {
+    "id": "08",
+    "name": "老馮",
+    "avatar": "assets/avatars/08.png",
+    "cardTheme": "thunder"
+  },
+  {
+    "id": "09",
+    "name": "小疼",
+    "avatar": "assets/avatars/09.png",
+    "cardTheme": "spinner"
+  },
+  {
+    "id": "10",
+    "name": "歐買尬",
+    "avatar": "assets/avatars/10.png",
+    "cardTheme": "rookie"
+  },
+  {
+    "id": "11",
+    "name": "酥酥",
+    "avatar": "assets/avatars/11.png",
+    "cardTheme": "destiny"
+  },
+  {
+    "id": "12",
+    "name": "小鴻",
+    "avatar": "assets/avatars/12.png",
+    "cardTheme": "legend"
+  },
+  {
+    "id": "13",
+    "name": "Claire",
+    "avatar": "assets/avatars/13.png",
+    "cardTheme": "guardian"
+  }
+]

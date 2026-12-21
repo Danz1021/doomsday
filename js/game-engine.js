@@ -79,15 +79,14 @@ export function createGameEngine({
     voiceCtrl?.stop();
   }
 
+  let committing = false;
   function createFreshSession(game, players) {
     const roles = {};
     players.forEach(p => {
-      if (p.status === 'absent') {
+      if (['absent','rest'].includes(p.status)) {
         roles[p.id] = 'rest';
       } else if (game.defaultParasiteSuggested && DEFAULT_PARASITE_IDS.includes(p.id)) {
         roles[p.id] = 'parasite';
-      } else if (p.status === 'rest') {
-        roles[p.id] = 'rest';
       } else {
         roles[p.id] = 'play';
       }
@@ -112,7 +111,8 @@ export function createGameEngine({
   function persist() {
     if (!currentGame || !session) return;
     session.updatedAt = new Date().toISOString();
-    onSaveSession?.(currentGame.id, JSON.parse(JSON.stringify(session)));
+    onSaveSession?.(currentGame.id, JSON.parse(JSON.stringify(session)))
+      ?.catch(() => showToast('暫存失敗，請檢查裝置儲存空間'));
   }
 
   function openGame(gameId) {
@@ -134,8 +134,19 @@ export function createGameEngine({
       session = createFreshSession(game, players);
     }
 
+    if (session.step === 5 && !session.reviewed && !gameState.completedIds.includes(gameId)) {
+      session.step = 4;
+    }
+    const resume = session.step === 4 && session.deadline;
+    if (resume) {
+      session.remainingSec = secondsLeft();
+      session.timeUpReached = !session.remainingSec;
+      if (session.timeUpReached) session.deadline = null;
+    }
     persist();
     render();
+    if (resume && session.remainingSec) startTimer(true);
+    else if (session.step === 4) renderTimerDigitsOnly();
   }
 
   function getActivePlayIds() {
@@ -307,30 +318,68 @@ export function createGameEngine({
     setTimeout(() => pop.remove(), 750);
   }
 
-  function goToStep(nextStep) {
-    if (nextStep === session.step) return;
-    voiceCtrl?.stop();
-    if (timerRunning) pauseTimer();
+  function rosterError(checkTeams) {
+    const ids = getActivePlayIds();
+    const guests = getParasiteIds();
+    const count = currentGame.teamCount;
+    if (new Set(ids).size !== ids.length || ids.length < 2) return '至少需要兩位不同的參賽者';
+    if ([...ids, ...guests].some(id => playerById(id).status === 'absent')) return '請先將未出席者改為休息';
+    if (guests.some(id => !ids.includes(session.parasiteHosts[id]))) return '請先替每位寄生者選好一位宿主！';
+    if (checkTeams && guests.length && !session.parasiteLocked) return '請先鎖定寄生關係';
+    if (currentGame.mode === 'solo') return '';
+    const size = currentGame.mode === 'pairs' ? 2 : currentGame.teamSize;
+    if (ids.length !== count * size) return '需要 ' + count + ' 組 × ' + size + ' 人，目前出戰 ' + ids.length + ' 人';
+    if (checkTeams) {
+      const members = session.teams.flatMap(t => t.memberIds);
+      if (session.teams.length !== count || session.teams.some(t => t.memberIds.length !== size)
+          || ids.some(id => !members.includes(id))) return '隊伍人數或成員不符，請重新分組';
+    }
+    return '';
+  }
 
-    if (session.step === 2 && nextStep > 2) {
-      const playIds = getActivePlayIds();
-      const parasites = getParasiteIds();
-      if (playIds.length < 2) {
-        showToast('至少需要 2 位正式參賽者才能開始挑戰');
-        return;
-      }
-      const unbound = parasites.filter(pid => !playIds.includes(session.parasiteHosts[pid]));
-      if (unbound.length > 0) {
-        showToast('請先替每位寄生者選好一位宿主！');
-        return;
-      }
-      if (parasites.length > 0 && !session.parasiteLocked) {
+  function reviewScores() {
+    const { entries } = computeSettlement();
+    const missing = entries.filter(e => !session.marked?.[e.key] && e.rawScore === 0);
+    if (missing.length === entries.length && (!session.started || currentGame.scoringType !== 'team2')) {
+      showToast('尚未登記成績，請先核對並輸入分數');
+      return false;
+    }
+    const notices = [];
+    if (timerRunning) notices.push('計時尚未結束，將提前停止。');
+    if (missing.length) notices.push('未登記的 ' + missing.length + ' 筆將以 0 分結算。');
+    if (currentGame.scoringType !== 'team2' && entries.some((e,i) => i && entries[i-1].rawScore === e.rawScore)) {
+      notices.push('有同分，將以並列名次計分。需要加賽請取消。');
+    }
+    return !notices.length || confirm(notices.join('\n') + '\n已核對所有成績，進入結算？');
+  }
+
+  function goToStep(nextStep) {
+    if (nextStep === session.step || committing || isShuffling || readyGoTimeout) return;
+    if (nextStep > session.step + 1) return showToast('請先完成目前階段，再依序前進');
+    if (nextStep > session.step && nextStep >= 3) {
+      const error = rosterError(nextStep >= 4);
+      if (error) return showToast(error);
+      if (nextStep === 5 && !reviewScores()) return;
+      if (nextStep === 3 && getParasiteIds().length && !session.parasiteLocked) {
         session.parasiteLocked = true;
         SFX.bindLock();
-        showToast('命運鎖鏈已自動封印，開局不得反悔！');
       }
     }
-
+    const reset = session.step >= 4 && nextStep < 4;
+    if (reset && !confirm('返回調整陣容會清除本次計時及分數，已入帳成績保留。確定繼續？')) return;
+    voiceCtrl?.stop();
+    if (timerRunning) pauseTimer();
+    if (reset) {
+      session.teams.forEach(t => { t.rawScore = 0; });
+      session.soloScores = {};
+      session.marked = {};
+      session.started = false;
+      session.remainingSec = session.durationSec;
+      session.timeUpReached = false;
+      session.deadline = null;
+    }
+    if (nextStep === 3) session.teamCount = currentGame.teamCount || 0;
+    session.reviewed = nextStep === 5;
     if (nextStep >= 3) {
       ensureTeamsInitialized(false);
     }
@@ -349,18 +398,27 @@ export function createGameEngine({
   }
 
   // ==================== TIMER CONTROLS ====================
-  function startTimer() {
+  function secondsLeft() {
+    return Math.max(0, Math.ceil((session.deadline - Date.now()) / 1000));
+  }
+
+  function startTimer(resume = false) {
     if (timerRunning) return;
     if (session.remainingSec <= 0) {
       session.remainingSec = session.durationSec;
       session.timeUpReached = false;
       cue30Played = false;
     }
+    session.started = true;
+    if (!resume) session.deadline = Date.now() + session.remainingSec * 1000;
+    persist();
     timerRunning = true;
     renderTimerDigitsOnly();
 
     timerInterval = setInterval(() => {
-      session.remainingSec = Math.max(0, session.remainingSec - 1);
+      const remaining = secondsLeft();
+      if (remaining === session.remainingSec) return;
+      session.remainingSec = remaining;
       if (session.remainingSec === 30 && !cue30Played && session.durationSec > 35) {
         cue30Played = true;
         voiceCtrl?.playFile('./assets/audio/voice/cue-30s.mp3', '最後 30 秒提醒');
@@ -378,11 +436,13 @@ export function createGameEngine({
         return;
       }
       renderTimerDigitsOnly();
-    }, 1000);
+    }, 200);
   }
 
   function pauseTimer() {
     if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
+    if (timerRunning) session.remainingSec = secondsLeft();
+    session.deadline = null;
     timerRunning = false;
     persist();
     renderTimerDigitsOnly();
@@ -398,7 +458,7 @@ export function createGameEngine({
   }
 
   function triggerReadyGo() {
-    if (timerRunning) return;
+    if (timerRunning || readyGoTimeout) return;
     voiceCtrl?.playFile('./assets/audio/voice/cue-ready-go.mp3', '3-2-1 GO 開場');
     const overlay = document.getElementById('geReadyOverlay');
     const numEl = document.getElementById('geReadyNum');
@@ -422,6 +482,7 @@ export function createGameEngine({
         readyGoTimeout = setTimeout(step, 820);
       } else {
         readyGoTimeout = setTimeout(() => {
+          readyGoTimeout = null;
           overlay.classList.remove('is-open');
           startTimer();
         }, 640);
@@ -449,7 +510,7 @@ export function createGameEngine({
     else if (warn) strokeColor = '#F5D07A';
 
     ringEl.style.stroke = strokeColor;
-    clockEl.style.color = (urgent || session.timeUpReached) ? '#FF453A' : '#FFFDF8';
+    clockEl.style.color = (urgent || session.timeUpReached) ? '#FF453A' : 'var(--ap-ink)';
     reactorEl?.classList.toggle('is-urgent', urgent);
     reactorEl?.classList.toggle('is-running', timerRunning);
 
@@ -725,9 +786,7 @@ export function createGameEngine({
         </div>
 
         <div class="stage-quick-actions">
-          <select id="geTeamCountSel" class="stage-select">
-            ${[2, 3, 4, 5, 6].map(n => `<option value="${n}" ${session.teamCount === n ? 'selected' : ''}>${n} 組對戰</option>`).join('')}
-          </select>
+          <span class="stage-sub">${currentGame.teamCount} 組對戰</span>
           <button id="geBtnShuffle" type="button" class="stage-primary-cta ${isShuffling ? 'is-spinning' : ''}" style="padding:10px 22px;">
             🎲 隨機抽籤分組
           </button>
@@ -975,7 +1034,7 @@ export function createGameEngine({
       <div class="stage-cta-bar">
         <button id="gePrevStep" type="button" class="stage-ghost-btn">← 返回修正分數</button>
         <button id="geBtnCommit" type="button" class="stage-commit-cta">
-          🏆 確認入帳並點亮大廳進度
+          🏆 確認入帳
         </button>
       </div>
     `;
@@ -1019,6 +1078,8 @@ export function createGameEngine({
 
     // Global nav bindings
     document.getElementById('geBackLobby')?.addEventListener('click', () => {
+      if (committing || isShuffling) return;
+      if (timerRunning) pauseTimer();
       stopAllRuntime();
       persist();
       onExitToLobby?.();
@@ -1062,7 +1123,7 @@ export function createGameEngine({
     if (session.step === 2) {
       document.getElementById('geBtnAllPlay')?.addEventListener('click', () => {
         if (session.parasiteLocked) return;
-        getState().players.forEach(p => { session.roles[p.id] = 'play'; });
+        getState().players.forEach(p => { session.roles[p.id] = p.status === 'absent' ? 'rest' : 'play'; });
         session.parasiteHosts = {};
         persist();
         SFX.click();
@@ -1070,8 +1131,9 @@ export function createGameEngine({
       });
       document.getElementById('geBtnDefaultParasite')?.addEventListener('click', () => {
         if (session.parasiteLocked) return;
+        session.parasiteHosts = {};
         getState().players.forEach(p => {
-          session.roles[p.id] = DEFAULT_PARASITE_IDS.includes(p.id) ? 'parasite' : 'play';
+          session.roles[p.id] = p.status === 'absent' ? 'rest' : DEFAULT_PARASITE_IDS.includes(p.id) ? 'parasite' : 'play';
         });
         persist();
         SFX.click();
@@ -1081,6 +1143,12 @@ export function createGameEngine({
         btn.addEventListener('click', () => {
           if (session.parasiteLocked) return;
           const pid = btn.dataset.cycleRole;
+          if (playerById(pid).status === 'absent') {
+            session.roles[pid] = 'rest';
+            persist();
+            render();
+            return showToast('此人未出席，請先更新出席狀態');
+          }
           const order = ['play', 'parasite', 'rest'];
           session.roles[pid] = order[(order.indexOf(session.roles[pid] || 'play') + 1) % order.length];
           Object.keys(session.parasiteHosts).forEach(k => {
@@ -1127,13 +1195,6 @@ export function createGameEngine({
 
     // Step 3 bindings
     if (session.step === 3 && currentGame.mode !== 'solo') {
-      document.getElementById('geTeamCountSel')?.addEventListener('change', (e) => {
-        session.teamCount = parseInt(e.target.value, 10);
-        ensureTeamsInitialized(true);
-        persist();
-        SFX.click();
-        render();
-      });
       document.getElementById('geBtnShuffle')?.addEventListener('click', () => {
         if (drawAnimTimer) return;
         isShuffling = true;
@@ -1165,6 +1226,7 @@ export function createGameEngine({
       });
       rootEl.querySelectorAll('[data-swap-player]').forEach(btn => {
         btn.addEventListener('click', () => {
+          if (isShuffling) return;
           const tIdx = parseInt(btn.dataset.swapTeam, 10);
           const pid = btn.dataset.swapPlayer;
           if (!swapSource) {
@@ -1202,20 +1264,26 @@ export function createGameEngine({
         if (timerRunning) pauseTimer();
         else startTimer();
       });
-      document.getElementById('geBtnTimerReset')?.addEventListener('click', resetTimer);
+      document.getElementById('geBtnTimerReset')?.addEventListener('click', () => {
+        if (!timerRunning || confirm('計時中，確定要重置時間？')) resetTimer();
+      });
 
       rootEl.querySelectorAll('[data-add-sec]').forEach(btn => {
         btn.addEventListener('click', () => {
           const delta = parseInt(btn.dataset.addSec, 10);
           session.remainingSec = Math.max(5, session.remainingSec + delta);
           session.durationSec = Math.max(session.durationSec, session.remainingSec);
+          if (timerRunning) session.deadline = Date.now() + session.remainingSec * 1000;
+          cue30Played = session.remainingSec < 30;
           session.timeUpReached = false;
           persist();
+          render();
           renderTimerDigitsOnly();
         });
       });
       rootEl.querySelectorAll('[data-set-sec]').forEach(btn => {
         btn.addEventListener('click', () => {
+          if (timerRunning && !confirm('計時中，確定要設定新時間？')) return;
           pauseTimer();
           const sec = parseInt(btn.dataset.setSec, 10);
           session.durationSec = sec;
@@ -1228,7 +1296,15 @@ export function createGameEngine({
       });
 
       const applyScore = (key, val) => {
-        const num = Number(val) || 0;
+        const num = Number(val);
+        if (!Number.isFinite(num) || !String(val).trim()) {
+          showToast('請輸入有效分數');
+          render();
+          return;
+        }
+        session.marked ??= {};
+        session.marked[key] = true;
+        session.reviewed = false;
         if (currentGame.mode === 'solo') {
           session.soloScores[key] = num;
         } else {
@@ -1261,11 +1337,28 @@ export function createGameEngine({
 
     // Step 5 bindings
     if (session.step === 5) {
+      const savedResult = getState().gameState.completedIds.includes(currentGame.id);
+      const commitButton = document.getElementById('geBtnCommit');
+      if (savedResult) commitButton.textContent = session.reviewed ? '確認覆寫成績' : '已入帳';
+      commitButton.disabled = !session.reviewed;
       document.getElementById('geBtnCommit')?.addEventListener('click', async () => {
+        if (committing) return;
+        const error = rosterError(true);
+        if (error) return showToast(error);
+        if (!session.reviewed) return showToast('請先返回計分頁核對成績');
+        const overwrite = getState().gameState.completedIds.includes(currentGame.id);
+        if (overwrite && !confirm('本關已入帳，將覆寫成績與個人積分。確定更新？')) return;
+        committing = true;
         const settlement = computeSettlement();
         SFX.victory();
         stopAllRuntime();
-        await onCommitResult?.(currentGame.id, settlement);
+        try {
+          await onCommitResult?.(currentGame.id, settlement);
+        } catch {
+          showToast('成績保存失敗，請保留畫面並重試');
+        } finally {
+          committing = false;
+        }
       });
     }
   }

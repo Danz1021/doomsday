@@ -371,6 +371,9 @@ export function createPlayersController({ getState, setState, onPlayersUpdated, 
 
   async function handleDeletePlayer() {
     const { players } = getState();
+    if (Object.values(getState().gameState.sessions || {}).some(s => s.roles?.[editingId])) {
+      return showToast('已有關卡使用此成員，請改為未出席');
+    }
     const target = players.find(p => p.id === editingId);
     if (!target) return;
     if (!confirm(`確定要移除「#${target.id} ${target.name}」嗎？此動作無法復原。`)) return;
@@ -393,7 +396,21 @@ export function createPlayersController({ getState, setState, onPlayersUpdated, 
         showToast('匯入失敗：找不到有效的人員陣列');
         return;
       }
-      const saved = await savePlayers(list, 'imported');
+      const ids = list.map(p => String(p?.id ?? '').trim());
+      if (ids.some(id => !/^[a-zA-Z0-9_-]{1,32}$/.test(id)) || new Set(ids).size !== ids.length
+          || list.some(p => !String(p.name ?? '').trim())) {
+        return showToast('名單需有姓名及不重複的英數編號');
+      }
+      const { players, gameState } = getState();
+      if (Object.keys(gameState.sessions || {}).length &&
+          (players.length !== ids.length || players.some(p => !ids.includes(p.id)))) {
+        return showToast('已有遊戲紀錄，請使用相同編號的名單');
+      }
+      if (!confirm('匯入 ' + list.length + ' 位成員，取代現有名單與頭像？同編號的成績將保留。')) return;
+      const merged = list.map((p,i) => ({
+        ...p, id: ids[i], scores: players.find(old => old.id === ids[i])?.scores || {}
+      }));
+      const saved = await savePlayers(merged, 'imported');
       setState({ players: saved, playersSource: 'imported' });
       onPlayersUpdated();
       showToast(`已成功匯入 ${saved.length} 位參與人員`);
@@ -405,6 +422,9 @@ export function createPlayersController({ getState, setState, onPlayersUpdated, 
   }
 
   async function handleResetSeed() {
+    if (Object.keys(getState().gameState.sessions || {}).length) {
+      return showToast('已有遊戲紀錄，請用同編號名單匯入以保留成績');
+    }
     if (!confirm('確定要重新讀取專案預設的 players.json、角色設定與頭像，並覆蓋目前名單修改嗎？')) return;
     const seed = await resetPlayersToLocalSeed();
     setState({ players: seed.players, playersSource: seed.source });

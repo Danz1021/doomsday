@@ -103,38 +103,25 @@ function normalizePlayer(raw, idx) {
   };
 }
 
-// 嘗試從同網域讀取本機 players.json（開發或本機開站時直接取得 12 位正式名單與頭像）
+// 完整角色介紹只在本機提供。Pages 與乾淨工作目錄使用隨站名單。
 export async function fetchLocalSeedPlayers() {
-  try {
-    const res = await fetch('./players.json', { cache: 'no-store' });
-    if (res.ok) {
+  const sources = [
+    ['./players.json', 'local'],
+    ['./players.public.json', 'bundled'],
+    ['./players.example.json', 'example']
+  ];
+  for (const [path, source] of sources) {
+    try {
+      const res = await fetch(path, { cache: 'no-store' });
+      if (!res.ok) continue;
       const list = await res.json();
-      if (Array.isArray(list) && list.length > 0) {
-        return {
-          source: 'local',
-          players: list.map(normalizePlayer)
-        };
+      if (Array.isArray(list) && list.length) {
+        return { source, players: list.map(normalizePlayer) };
       }
+    } catch {
+      // 選用檔案缺少或格式不符時，繼續嘗試下一份名單。
     }
-  } catch {
-    // On public GitHub Pages, players.json is intentionally gitignored
   }
-
-  try {
-    const res = await fetch('./players.example.json', { cache: 'no-store' });
-    if (res.ok) {
-      const list = await res.json();
-      if (Array.isArray(list) && list.length > 0) {
-        return {
-          source: 'example',
-          players: list.map(normalizePlayer)
-        };
-      }
-    }
-  } catch {
-    // Fallback below
-  }
-
   return { source: 'empty', players: [] };
 }
 
@@ -143,9 +130,9 @@ export async function loadPlayers() {
   if (cached && Array.isArray(cached.players) && cached.players.length > 0) {
     // 若處於本機環境，當原快取是示範檔或缺少最新角色卡欄位時，自動與 players.json 合併補齊
     const localSeed = await fetchLocalSeedPlayers();
-    if (localSeed.source === 'local') {
+    if (['local', 'bundled'].includes(localSeed.source)) {
       if (cached.source === 'example') {
-        await savePlayers(localSeed.players, 'local');
+        await savePlayers(localSeed.players, localSeed.source);
         return localSeed;
       }
       const seedMap = new Map(localSeed.players.map(p => [p.id, p]));
@@ -153,10 +140,12 @@ export async function loadPlayers() {
       const merged = cached.players.map((raw, idx) => {
         const p = normalizePlayer(raw, idx);
         const s = seedMap.get(p.id);
-        if (s && (!p.cardTheme || !p.title || !p.bio)) {
+        if (s && ((!p.avatar && !p.avatarDataUrl && s.avatar) || (!p.cardTheme && s.cardTheme) ||
+            (!p.title && s.title) || (!p.bio && s.bio))) {
           enriched = true;
           return {
             ...p,
+            avatar: p.avatar || s.avatar,
             cardTheme: p.cardTheme || s.cardTheme,
             title: p.title || s.title,
             bio: p.bio || s.bio,
@@ -249,4 +238,23 @@ export function fileToAvatarDataUrl(file, maxSize = 512) {
     reader.onerror = () => reject(reader.error);
     reader.readAsDataURL(file);
   });
+}
+
+// One transaction keeps the lobby, ranking and individual records in sync.
+export async function commitRound(gameState, players, source) {
+  const db = await openDB();
+  const normalized = players.map(normalizePlayer);
+  try {
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE_KV, 'readwrite');
+      const store = tx.objectStore(STORE_KV);
+      tx.oncomplete = resolve;
+      tx.onabort = () => reject(tx.error);
+      store.put(gameState, KEY_GAME_STATE);
+      store.put({ players: normalized, source, updatedAt: new Date().toISOString() }, KEY_PLAYERS);
+    });
+    return normalized;
+  } finally {
+    db.close();
+  }
 }

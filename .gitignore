@@ -1,5 +1,8 @@
 /素材圖/
-/assets/avatars/
+/assets/avatars/*
+!/assets/avatars/0[1-689].png
+!/assets/avatars/1[0-3].png
+/players-private.json
 /assets/avatar-index.png
 /0.*.docx
 /0.*.pptx

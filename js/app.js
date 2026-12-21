@@ -5,7 +5,7 @@ import {
   getSavedEcoMode,
   saveEcoMode,
   loadPlayers,
-  savePlayers,
+  commitRound,
   loadGameState,
   saveGameState
 } from './storage.js';
@@ -119,7 +119,7 @@ function switchView(nextView) {
 // ==================== DOCK & PROGRESS ====================
 function getGameStatus(gameId) {
   if (state.gameState.completedIds?.includes(gameId)) return 'done';
-  if (state.gameState.inProgressId === gameId) return 'active';
+  if (state.gameState.sessions?.[gameId] || state.gameState.inProgressId === gameId) return 'active';
   return 'idle';
 }
 
@@ -648,20 +648,20 @@ async function boot() {
       renderDockAndProgress();
     },
     onCommitResult: async (gameId, settlement) => {
+      const nextState = structuredClone(state.gameState);
       // 1. 標記該關已完成（不重複累加）
-      if (!state.gameState.completedIds.includes(gameId)) {
-        state.gameState.completedIds.push(gameId);
+      if (!nextState.completedIds.includes(gameId)) {
+        nextState.completedIds.push(gameId);
       }
-      if (state.gameState.inProgressId === gameId) {
-        state.gameState.inProgressId = null;
+      if (nextState.inProgressId === gameId) {
+        nextState.inProgressId = null;
       }
-      state.gameState.results = state.gameState.results || {};
-      state.gameState.results[gameId] = {
+      nextState.results = nextState.results || {};
+      nextState.results[gameId] = {
         committedAt: new Date().toISOString(),
         entries: settlement.entries,
         playerResults: settlement.playerResults
       };
-      await saveGameState(state.gameState);
 
       // 2. 依字串 id 更新每位玩家的本關積分紀錄（覆寫該關，避免重複加總）
       const updatedPlayers = state.players.map(p => {
@@ -682,7 +682,8 @@ async function boot() {
           }
         };
       });
-      state.players = await savePlayers(updatedPlayers, state.playersSource);
+      state.players = await commitRound(nextState, updatedPlayers, state.playersSource);
+      state.gameState = nextState;
 
       playersCtrl.render();
       renderLobbyGrid();
