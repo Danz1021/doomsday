@@ -139,6 +139,7 @@ export function createVoiceController({ onDuckBgm, onStatusChange, showToast }) 
     if (!src) return;
     stop();
     state = { playing: true, paused: false, currentSrc: src, label };
+    const request = state;
     voiceAudio.src = src;
     voiceAudio.currentTime = 0;
     onDuckBgm?.(true);
@@ -146,6 +147,7 @@ export function createVoiceController({ onDuckBgm, onStatusChange, showToast }) 
     try {
       await voiceAudio.play();
     } catch {
+      if (state !== request || state.paused) return;
       state.playing = false;
       state.paused = false;
       onDuckBgm?.(false);

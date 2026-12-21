@@ -1,6 +1,12 @@
 # 協作交接
 
-先讀 [進度紀錄](PROGRESS.md)。目前已完成共用流程與投影版面修正。這次未開發各關專屬玩法，下一階段先與主辦人核對 GAME 01 的揭曉順序與資料來源。
+先讀 [進度紀錄](PROGRESS.md)。GAME 01 已依 [定案規格](docs/GAME01.md) 實作。GAME 02–06 仍使用共用流程。
+
+## GAME 01 維護
+
+- js/case01.js 管理第四步的搜尋、鑑定與處罰。session.investigation 儲存進度，tally 依揭曉紀錄重算。owner 的 0、1、-1 依序代表紅、綠、未找到。空值表示尚未選擇。
+- js/case-cards.js 按簡報順序對應 assets/case01 的 1–38.jpg 及同號 MP3。調序時同步檢查圖片、旁白、關係人物 ID 和舊存檔。新增素材含私人介紹及照片，公開前另行確認。
+- js/game-engine.js 在第五步檢查完成條件，js/app.js 將 caseReport 與積分一併保存。樣式見 css/case01.css，翻牌沿用 js/three-stage.js 的渲染器。
 
 ## 已確認的操作方式
 

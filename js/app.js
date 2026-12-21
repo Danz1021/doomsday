@@ -660,7 +660,8 @@ async function boot() {
       nextState.results[gameId] = {
         committedAt: new Date().toISOString(),
         entries: settlement.entries,
-        playerResults: settlement.playerResults
+        playerResults: settlement.playerResults,
+        ...(settlement.caseReport ? {caseReport:settlement.caseReport} : {})
       };
 
       // 2. 依字串 id 更新每位玩家的本關積分紀錄（覆寫該關，避免重複加總）

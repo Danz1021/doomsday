@@ -1,3 +1,4 @@
+import { beginCase, caseReady, bindCase, renderCase, searchBoard, penaltyRecord, tally } from './case01.js';
 import {
   GAMES,
   SCORING_TABLES,
@@ -136,6 +137,11 @@ export function createGameEngine({
 
     if (session.step === 5 && !session.reviewed && !gameState.completedIds.includes(gameId)) {
       session.step = 4;
+    }
+    // A pre-upgrade practice game has no card records. Leave its booked result intact.
+    if (isCase() && !session.investigation && session.step >= 4) {
+      if (session.step === 5) session.reviewed = false;
+      else session.teams.forEach(t => { t.rawScore = 0; });
     }
     const resume = session.step === 4 && session.deadline;
     if (resume) {
@@ -318,6 +324,19 @@ export function createGameEngine({
     setTimeout(() => pop.remove(), 750);
   }
 
+  const isCase = () => currentGame.id === '01';
+
+  function finishSearch() {
+    if (session.investigation) return goToStep(5);
+    if (readyGoTimeout || (!session.timeUpReached && !confirm('提前結束尋寶並集合？進入鑑定後將停止計時。'))) return;
+    if (timerRunning) pauseTimer();
+    beginCase(session);
+    voiceCtrl.playFile('./assets/case01/gather.mp3','集合通知');
+    persist();
+    render();
+    window.scrollTo(0,0);
+  }
+
   function rosterError(checkTeams) {
     const ids = getActivePlayIds();
     const guests = getParasiteIds();
@@ -359,17 +378,22 @@ export function createGameEngine({
     if (nextStep > session.step && nextStep >= 3) {
       const error = rosterError(nextStep >= 4);
       if (error) return showToast(error);
-      if (nextStep === 5 && !reviewScores()) return;
+      if (nextStep === 5) {
+        if (isCase() && !caseReady(session)) return showToast('請先完成鑑定與處罰流程');
+        if (!isCase() && !reviewScores()) return;
+      }
       if (nextStep === 3 && getParasiteIds().length && !session.parasiteLocked) {
         session.parasiteLocked = true;
         SFX.bindLock();
       }
     }
+    if (isCase() && session.step === 5 && !session.investigation && nextStep === 4) nextStep = 3;
     const reset = session.step >= 4 && nextStep < 4;
     if (reset && !confirm('返回調整陣容會清除本次計時及分數，已入帳成績保留。確定繼續？')) return;
     voiceCtrl?.stop();
     if (timerRunning) pauseTimer();
     if (reset) {
+      delete session.investigation;
       session.teams.forEach(t => { t.rawScore = 0; });
       session.soloScores = {};
       session.marked = {};
@@ -377,6 +401,9 @@ export function createGameEngine({
       session.remainingSec = session.durationSec;
       session.timeUpReached = false;
       session.deadline = null;
+    }
+    if (isCase() && nextStep === 4 && session.step === 5 && session.investigation) {
+      session.investigation.penalty = null;
     }
     if (nextStep === 3) session.teamCount = currentGame.teamCount || 0;
     session.reviewed = nextStep === 5;
@@ -1048,7 +1075,9 @@ export function createGameEngine({
     if (session.step === 1) bodyHtml = renderStep1Rules();
     else if (session.step === 2) bodyHtml = renderStep2Participants();
     else if (session.step === 3) bodyHtml = renderStep3Grouping();
-    else if (session.step === 4) bodyHtml = renderStep4TimerAndScore();
+    else if (session.step === 4 && isCase() && session.investigation) {
+      bodyHtml = renderCase(session, getState().players);
+    } else if (session.step === 4) bodyHtml = renderStep4TimerAndScore();
     else bodyHtml = renderStep5Settlement();
 
     rootEl.innerHTML = `
@@ -1076,6 +1105,25 @@ export function createGameEngine({
       </div>
     `;
 
+    if (isCase()) {
+      rootEl.querySelector('[data-jump-step="4"] .quest-label').textContent = session.investigation ? '案件鑑定' : '尋寶行動';
+      if (session.step === 4 && !session.investigation) {
+        rootEl.querySelector('.scoreboard-panel').outerHTML = searchBoard(session);
+        rootEl.querySelector('#geNextStep').remove();
+        rootEl.querySelector('.reactor-presets')?.remove();
+      }
+      if (session.step === 5) {
+        const prev = rootEl.querySelector('#gePrevStep');
+        prev.textContent = session.investigation ? '← 返回受罰名單' : '重新開始調查';
+        if (session.investigation) {
+          const p = document.createElement('p');
+          p.className = 'ci-summary';
+          p.textContent = session.investigation.penalty === 'done' ? '處罰已完成' : '已跳過處罰';
+          rootEl.querySelector('.tickets-section').prepend(p);
+        }
+      }
+    }
+
     // Global nav bindings
     document.getElementById('geBackLobby')?.addEventListener('click', () => {
       if (committing || isShuffling) return;
@@ -1087,7 +1135,10 @@ export function createGameEngine({
     rootEl.querySelectorAll('[data-jump-step]').forEach(btn => {
       btn.addEventListener('click', () => goToStep(parseInt(btn.dataset.jumpStep, 10)));
     });
-    document.getElementById('gePrevStep')?.addEventListener('click', () => goToStep(session.step - 1));
+    document.getElementById('gePrevStep')?.addEventListener('click', () => {
+      if (isCase() && session.step === 5 && !session.investigation) goToStep(3);
+      else goToStep(session.step - 1);
+    });
     document.getElementById('geNextStep')?.addEventListener('click', () => goToStep(session.step + 1));
 
     // Step 1 bindings
@@ -1257,6 +1308,14 @@ export function createGameEngine({
       });
     }
 
+    if (session.step === 4 && isCase()) {
+      bindCase(rootEl, session, {
+        players:getState().players, voice:voiceCtrl, save:persist, render,
+        finish:finishSearch, toast:showToast
+      });
+      if (session.investigation) return;
+    }
+
     // Step 4 bindings
     if (session.step === 4) {
       document.getElementById('geBtnReadyGo')?.addEventListener('click', triggerReadyGo);
@@ -1350,6 +1409,16 @@ export function createGameEngine({
         if (overwrite && !confirm('本關已入帳，將覆寫成績與個人積分。確定更新？')) return;
         committing = true;
         const settlement = computeSettlement();
+        if (isCase()) {
+          if (!caseReady(session)) {
+            committing = false;
+            return showToast('請先完成三階段鑑定與處罰流程');
+          }
+          settlement.caseReport = {
+            ...tally(session), records:structuredClone(session.investigation.records),
+            penalty:penaltyRecord(session, getState().players)
+          };
+        }
         SFX.victory();
         stopAllRuntime();
         try {

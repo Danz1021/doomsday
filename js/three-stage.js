@@ -600,3 +600,70 @@ export function renderSceneToCanvas(id, targetCanvas, isModal = false, staticTim
   ctx.clearRect(0, 0, pw, ph);
   ctx.drawImage(sharedRenderer.domElement, 0, BUFFER_H - rh, rw, rh, 0, 0, pw, ph);
 }
+
+// Reuse the lobby renderer for the three sealed portraits.
+export async function flipPortrait(file) {
+  if (!file || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const image=file.querySelector('img');
+  if (!sharedRenderer || document.body.classList.contains('mode-eco')) {
+    file.animate([{transform:'perspective(800px) rotateY(-95deg)'},{transform:'rotate(-2deg)'}],{duration:420,easing:'ease-out'});
+    return;
+  }
+  file.style.visibility='hidden';
+  const overlay=document.createElement('canvas');
+  const textures=[], materials=[];
+  const shape=new THREE.PlaneGeometry(2,2);
+  try {
+    await image.decode();
+    if (!file.isConnected) return;
+    const h=overlay.height=BUFFER_H;
+    const w=overlay.width=Math.min(BUFFER_W,Math.round(h*file.offsetWidth/file.offsetHeight));
+    overlay.style.cssText='position:absolute;inset:0;width:100%;height:100%;visibility:visible;pointer-events:none';
+    file.append(overlay);
+    const ctx=overlay.getContext('2d');
+    const scene=new THREE.Scene(), camera=new THREE.OrthographicCamera(-1,1,1,-1,.1,10);
+    camera.position.z=3;
+    for(const front of [true,false]) {
+      const art=document.createElement('canvas');
+      art.width=w; art.height=h;
+      const g=art.getContext('2d');
+      g.fillStyle='#ffe0a5'; g.fillRect(0,0,w,h);
+      g.fillStyle=front?'white':'#651d30'; g.fillRect(6,6,w-12,h-12);
+      if(front) {
+        const scale=Math.min((w-12)/image.naturalWidth,(h-12)/image.naturalHeight);
+        const x=image.naturalWidth*scale,y=image.naturalHeight*scale;
+        g.drawImage(image,(w-x)/2,(h-y)/2,x,y);
+      } else {
+        g.strokeStyle=g.fillStyle='#ffe0a5'; g.strokeRect(14,14,w-28,h-28);
+        g.font='bold 145px Georgia'; g.textAlign='center'; g.fillText('?',w/2,h/2+46);
+      }
+      const map=new THREE.CanvasTexture(art);
+      map.colorSpace=THREE.SRGBColorSpace;
+      textures.push(map);
+      const mat=new THREE.MeshBasicMaterial({map});
+      materials.push(mat);
+      const face=new THREE.Mesh(shape,mat);
+      if(!front) face.rotation.y=Math.PI;
+      scene.add(face);
+    }
+    const start=performance.now();
+    while(file.isConnected) {
+      const t=Math.min(1,(performance.now()-start)/660);
+      scene.rotation.y=Math.PI*(1-t)**2;
+      sharedRenderer.setViewport(0,0,w,h);
+      sharedRenderer.setScissor(0,0,w,h);
+      sharedRenderer.clear();
+      sharedRenderer.render(scene,camera);
+      ctx.clearRect(0,0,w,h);
+      ctx.drawImage(sharedRenderer.domElement,0,BUFFER_H-h,w,h,0,0,w,h);
+      if(t>=1) break;
+      await new Promise(requestAnimationFrame);
+    }
+  } catch(error) {
+    console.warn('Portrait animation unavailable',error);
+  } finally {
+    overlay.remove();
+    file.style.visibility='';
+    [shape,...textures,...materials].forEach(resource=>resource.dispose());
+  }
+}
