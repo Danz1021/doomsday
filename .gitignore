@@ -1,0 +1,16 @@
+/素材圖/
+/assets/avatars/
+/assets/avatar-index.png
+/0.*.docx
+/0.*.pptx
+/Game1.pptx
+/game[2-6].txt
+~$*
+Thumbs.db
+
+/players.json
+.env
+.env.*
+!.env.example
+node_modules/
+.DS_Store
