@@ -1,6 +1,12 @@
 # 協作交接
 
-先讀 [進度紀錄](PROGRESS.md)。GAME 01 已依 [定案規格](docs/GAME01.md) 實作。GAME 02–06 仍使用共用流程。
+先讀 [進度紀錄](PROGRESS.md)。GAME 01（[規格](docs/GAME01.md)）與 GAME 02（[規格](docs/GAME02.md)）皆已實作完成。GAME 03–06 仍使用共用流程。
+
+## GAME 02 維護
+
+- js/game02.js 管理第四步的上場抽籤、60 秒輪番挑戰、三順位裁決與特調賞罰儀式，樣式見 css/game02.css，5 段曉臻提示音位於 assets/game02/。
+- session.clown 儲存 phase（lineup/run/judge/cocktail）、order、roles（blindId/guideId）、runs（status/elapsedSec/remainingSec/deadline）、judgments（inside/touch/board/outside）、boardOrder 與 penalty。
+- js/game-engine.js 在第五步由 computeClownRanking 直接計算名次與 rank6 積分（輸家統一並列最末名 +3；若無人出界／超時／失格，則最遠墊底組自動受罰），js/app.js 將 clownReport 與積分一併原子保存。
 
 ## GAME 01 維護
 

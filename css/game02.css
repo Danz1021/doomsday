@@ -1,0 +1,660 @@
+/* ==================== GAME 02｜紅鼻子小丑專屬樣式 ==================== */
+
+.g2-root {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-bottom: 16px;
+}
+
+/* Sub-phase Pill Track */
+.g2-phase-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.g2-phase-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: var(--ap-surface);
+  border: 1px solid var(--ap-nav-border);
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--ap-muted);
+}
+
+.g2-phase-pill.is-now {
+  background: linear-gradient(135deg, #E11D48, #9F1239);
+  border-color: rgba(245, 208, 122, 0.5);
+  color: #FFFDF8;
+  box-shadow: 0 8px 22px rgba(225, 29, 72, 0.35);
+}
+
+.g2-phase-pill.is-past {
+  border-color: rgba(48, 209, 88, 0.4);
+  color: #4ADE80;
+}
+
+/* Hero Strip */
+.g2-hero-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 20px 22px;
+  border-radius: 26px;
+  background: radial-gradient(110% 90% at 88% 20%, rgba(225, 29, 72, 0.22), var(--ap-surface) 66%);
+  border: 1px solid rgba(225, 29, 72, 0.32);
+  box-shadow: var(--ap-card-shadow);
+}
+
+.g2-hero-left {
+  flex: 1;
+  min-width: 240px;
+}
+
+.g2-title {
+  margin: 2px 0 4px;
+  font-size: clamp(24px, 3.6vw, 32px);
+}
+
+.g2-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+/* View A: Lineup Grid */
+.g2-lineup-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+  gap: 14px;
+}
+
+.g2-pair-card {
+  border-radius: 24px;
+  padding: 16px;
+  background: radial-gradient(120% 80% at 50% 0%, color-mix(in srgb, var(--team-c) 16%, transparent), var(--ap-surface) 68%);
+  border: 1px solid color-mix(in srgb, var(--team-c) 40%, var(--ap-nav-border));
+  box-shadow: var(--ap-card-shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.g2-pair-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.g2-order-badge {
+  font-size: 11px;
+  font-weight: 900;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #F5D07A, #D49B2A);
+  color: #161108;
+  white-space: nowrap;
+}
+
+.g2-pair-name {
+  font-size: 17px;
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.g2-mini-tag {
+  font-size: 11px;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.g2-mini-tag.is-done { background: rgba(48, 209, 88, 0.18); color: #4ADE80; }
+.g2-mini-tag.is-fail { background: rgba(255, 69, 58, 0.18); color: #FF6B63; }
+
+.g2-nudge-group {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.g2-nudge-btn {
+  padding: 4px 8px;
+  border-radius: 10px;
+  border: 1px solid var(--ap-nav-border);
+  background: var(--ap-input-bg);
+  color: var(--ap-ink);
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.g2-nudge-btn:hover:not(:disabled) { border-color: var(--ap-gold); color: var(--ap-gold); }
+.g2-nudge-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+
+.g2-role-duo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.g2-role-box {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 10px;
+  border-radius: 16px;
+  background: var(--ap-input-bg);
+  border: 1px solid var(--ap-nav-border);
+}
+.g2-role-box.is-blind { border-color: rgba(225, 29, 72, 0.36); }
+.g2-role-box.is-guide { border-color: rgba(245, 208, 122, 0.36); }
+
+.g2-role-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.g2-role-tag {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--ap-muted);
+  white-space: nowrap;
+}
+.g2-role-name {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--ap-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.g2-swap-role-btn {
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  border-radius: 999px;
+  border: 1px solid rgba(245, 208, 122, 0.45);
+  background: rgba(245, 208, 122, 0.14);
+  color: var(--ap-gold);
+  font-size: 15px;
+  font-weight: 900;
+  cursor: pointer;
+  transition: transform 0.2s var(--ease-spring);
+}
+.g2-swap-role-btn:hover:not(:disabled) { transform: rotate(180deg) scale(1.08); }
+.g2-swap-role-btn.is-lg { width: 42px; height: 42px; font-size: 18px; }
+.g2-swap-role-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+/* View B: 60s Turn Runner */
+.g2-turn-rail {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 8px;
+}
+
+.g2-turn-chip {
+  border-radius: 16px;
+  padding: 10px 10px;
+  border: 1px solid var(--ap-nav-border);
+  background: var(--ap-surface);
+  color: var(--ap-ink);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  cursor: pointer;
+  text-align: left;
+  transition: transform 0.2s var(--ease-spring), border-color 0.2s ease;
+}
+.g2-turn-chip:hover { transform: translateY(-2px); border-color: var(--ap-gold); }
+.g2-turn-chip.is-active {
+  border-color: #E11D48;
+  background: radial-gradient(circle at 100% 0%, rgba(225, 29, 72, 0.26), var(--ap-surface) 75%);
+  box-shadow: 0 8px 22px rgba(225, 29, 72, 0.28);
+}
+.g2-turn-chip.is-ok { border-color: rgba(48, 209, 88, 0.42); }
+.g2-turn-chip.is-bad { border-color: rgba(255, 69, 58, 0.42); }
+.g2-turn-num { font-size: 11px; color: var(--ap-gold); }
+.g2-turn-name { font-size: 14px; font-weight: 800; width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.g2-turn-stat { font-size: 11px; font-weight: 700; color: var(--ap-muted); }
+
+.g2-run-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+}
+
+.g2-spotlight-card {
+  border-radius: 30px;
+  padding: 18px 20px;
+  background: radial-gradient(110% 80% at 88% 12%, color-mix(in srgb, var(--team-c) 24%, transparent), var(--ap-surface) 66%);
+  border: 1px solid color-mix(in srgb, var(--team-c) 45%, var(--ap-nav-border));
+  box-shadow: var(--ap-card-shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+}
+
+.g2-spot-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.g2-spot-team {
+  margin: 2px 0 0;
+  font-size: clamp(24px, 3.8vw, 34px);
+}
+
+.g2-mini-3d {
+  width: 96px;
+  height: 76px;
+  flex-shrink: 0;
+  pointer-events: none;
+}
+
+.g2-spot-duo {
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 22px;
+  background: rgba(0, 0, 0, 0.22);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+body.mode-light .g2-spot-duo {
+  background: rgba(0, 0, 0, 0.04);
+  border-color: rgba(0, 0, 0, 0.08);
+}
+
+.g2-spot-member {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  text-align: center;
+}
+.g2-spot-role {
+  font-size: 12px;
+  font-weight: 800;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--ap-gold);
+}
+.g2-spot-name { font-size: 18px; font-weight: 900; color: var(--ap-ink); }
+
+.g2-rule-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.g2-rule-pills span {
+  font-size: 12px;
+  font-weight: 700;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: var(--ap-input-bg);
+  border: 1px solid var(--ap-nav-border);
+  color: var(--ap-muted);
+}
+
+.g2-outcome-zone {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.g2-stick-btn {
+  width: 100%;
+  padding: 16px 20px;
+  border-radius: 20px;
+  border: none;
+  background: linear-gradient(135deg, #E11D48 0%, #B91C1C 55%, #D97706 100%);
+  color: #FFFFFF;
+  font-size: 18px;
+  font-weight: 900;
+  cursor: pointer;
+  box-shadow: 0 12px 30px rgba(225, 29, 72, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  transition: transform 0.2s var(--ease-spring);
+}
+.g2-stick-btn:hover { transform: translateY(-2px) scale(1.01); }
+.g2-stick-btn:active { transform: scale(0.98); }
+
+.g2-fail-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.g2-recorded-box {
+  border-radius: 20px;
+  padding: 14px 16px;
+  border: 1px solid rgba(48, 209, 88, 0.45);
+  background: rgba(48, 209, 88, 0.10);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.g2-recorded-box.is-bad {
+  border-color: rgba(255, 69, 58, 0.45);
+  background: rgba(255, 69, 58, 0.10);
+}
+.g2-recorded-main { font-size: 18px; font-weight: 900; color: var(--ap-ink); }
+.g2-recorded-sub { font-size: 13px; color: var(--ap-muted); }
+.g2-recorded-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 4px; }
+
+/* View C: Unified Judging Board */
+.g2-bullseye-legend {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: 20px;
+  background: rgba(0, 0, 0, 0.24);
+  border: 1px solid rgba(245, 208, 122, 0.25);
+}
+.g2-legend-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 12px;
+  color: var(--ap-muted);
+}
+.g2-legend-rows b { color: var(--ap-ink); margin-right: 4px; }
+
+.g2-judge-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+}
+
+.g2-judge-deck {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.g2-judge-card {
+  border-radius: 22px;
+  padding: 14px 16px;
+  background: var(--ap-surface);
+  border: 1px solid var(--ap-nav-border);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.g2-judge-card.is-judged { border-color: rgba(245, 208, 122, 0.45); }
+.g2-judge-card.is-locked-loser { border-color: rgba(255, 69, 58, 0.45); background: rgba(255, 69, 58, 0.06); }
+
+.g2-judge-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.g2-judge-id {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.g2-judge-name { font-size: 16px; font-weight: 900; color: var(--ap-ink); }
+.g2-judge-members { font-size: 13px; color: var(--ap-muted); }
+.g2-judge-time { font-size: 12px; font-weight: 800; color: var(--ap-gold); }
+
+.g2-auto-loser-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #FF8A80;
+}
+
+.g2-tiny-link {
+  border: none;
+  background: transparent;
+  color: var(--ap-gold);
+  font-size: 12px;
+  font-weight: 800;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.g2-tier-btns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.g2-tier-btn {
+  padding: 10px 8px;
+  border-radius: 14px;
+  border: 1px solid var(--ap-nav-border);
+  background: var(--ap-input-bg);
+  color: var(--ap-ink);
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.18s var(--ease-spring), border-color 0.2s ease, background-color 0.2s ease;
+}
+.g2-tier-btn:hover { transform: translateY(-1px); border-color: var(--ap-gold); }
+.g2-tier-btn.is-picked.t-inside { background: linear-gradient(135deg, #F5D07A, #D97706); color: #161108; border-color: #F5D07A; }
+.g2-tier-btn.is-picked.t-touch { background: rgba(96, 165, 250, 0.25); color: #93C5FD; border-color: #60A5FA; }
+.g2-tier-btn.is-picked.t-board { background: rgba(48, 209, 88, 0.22); color: #4ADE80; border-color: #30D158; }
+.g2-tier-btn.is-picked.t-outside { background: rgba(255, 69, 58, 0.26); color: #FF8A80; border-color: #FF453A; }
+
+/* Live Standings Aside */
+.g2-live-standings {
+  border-radius: 26px;
+  padding: 20px;
+  background: var(--ap-surface);
+  border: 1px solid var(--ap-nav-border);
+  box-shadow: var(--ap-card-shadow);
+}
+
+.g2-rank-list {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.g2-rank-row {
+  border-radius: 16px;
+  padding: 10px 12px;
+  background: var(--ap-input-bg);
+  border: 1px solid var(--ap-nav-border);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.g2-rank-row.is-win { border-color: rgba(245, 208, 122, 0.55); background: rgba(245, 208, 122, 0.10); }
+.g2-rank-row.is-lose { border-color: rgba(255, 69, 58, 0.45); background: rgba(255, 69, 58, 0.08); }
+
+.g2-rank-num { font-size: 16px; font-weight: 900; color: var(--ap-gold); min-width: 28px; }
+.g2-rank-main { flex: 1; min-width: 0; }
+.g2-rank-title { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 14px; color: var(--ap-ink); }
+.g2-rank-sub { font-size: 12px; color: var(--ap-muted); margin-top: 2px; }
+.g2-rank-pts { font-size: 18px; color: #4ADE80; flex-shrink: 0; }
+.g2-rank-row.is-win .g2-rank-pts { color: var(--ap-gold); }
+.g2-rank-row.is-lose .g2-rank-pts { color: #FF8A80; }
+
+.g2-out-pill {
+  font-size: 11px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+.g2-out-pill.is-win { background: rgba(245, 208, 122, 0.24); color: #F5D07A; }
+.g2-out-pill.is-lose { background: rgba(255, 69, 58, 0.24); color: #FF8A80; }
+.g2-out-pill.is-safe { background: rgba(48, 209, 88, 0.16); color: #4ADE80; }
+
+.g2-dist-btns {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+/* View D: Cocktail Ceremony */
+.g2-ceremony-wrap {
+  border-radius: 30px;
+  padding: 26px 20px;
+  background: radial-gradient(100% 80% at 50% 0%, rgba(225, 29, 72, 0.22), var(--ap-surface) 70%);
+  border: 1px solid rgba(245, 208, 122, 0.35);
+  box-shadow: var(--ap-card-shadow);
+}
+
+.g2-ceremony-title {
+  margin: 6px 0 6px;
+  text-align: center;
+  font-size: clamp(26px, 4.2vw, 36px);
+}
+
+.g2-ceremony-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+
+.g2-ceremony-card {
+  border-radius: 24px;
+  padding: 18px;
+  background: rgba(0, 0, 0, 0.24);
+  border: 1px solid var(--ap-nav-border);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+body.mode-light .g2-ceremony-card { background: rgba(0, 0, 0, 0.035); }
+.g2-ceremony-card.is-win { border-color: rgba(245, 208, 122, 0.6); background: radial-gradient(circle at 50% 0%, rgba(245, 208, 122, 0.16), rgba(0,0,0,0.22) 72%); }
+.g2-ceremony-card.is-lose { border-color: rgba(255, 69, 58, 0.55); background: radial-gradient(circle at 50% 0%, rgba(225, 29, 72, 0.18), rgba(0,0,0,0.22) 72%); }
+
+.g2-ceremony-badge {
+  font-size: 14px;
+  font-weight: 900;
+  color: var(--ap-gold);
+}
+.g2-ceremony-card.is-lose .g2-ceremony-badge { color: #FF8A80; }
+.g2-ceremony-badge.is-safe { color: #4ADE80; }
+
+.g2-ceremony-teams {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.g2-ceremony-team-box {
+  border-radius: 18px;
+  padding: 12px 14px;
+  background: var(--ap-surface);
+  border: 1px solid color-mix(in srgb, var(--team-c) 45%, var(--ap-nav-border));
+}
+
+.g2-ceremony-team-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+  font-size: 14px;
+}
+.g2-ceremony-team-head span { font-size: 12px; color: var(--ap-muted); }
+
+.g2-ceremony-avatars {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
+.g2-ceremony-person {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 800;
+}
+.g2-ceremony-person.is-parasite small {
+  font-size: 11px;
+  color: var(--ap-gold);
+}
+
+.g2-ceremony-parasite-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding-top: 6px;
+}
+
+.g2-safe-strip {
+  margin-top: 16px;
+  border-radius: 20px;
+  padding: 14px 16px;
+  background: var(--ap-input-bg);
+  border: 1px solid rgba(48, 209, 88, 0.3);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.g2-safe-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.g2-safe-team-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  background: var(--ap-surface);
+  border: 1px solid var(--ap-nav-border);
+  font-size: 13px;
+}
+.g2-safe-team-pill span:last-child { color: var(--ap-muted); font-size: 12px; }
+
+.g2-empty-note { margin: 0; font-size: 13px; color: var(--ap-muted); }
+
+@media (min-width: 640px) {
+  .g2-tier-btns {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 820px) {
+  .g2-run-grid {
+    grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.18fr);
+    align-items: start;
+  }
+  .g2-judge-layout {
+    grid-template-columns: minmax(0, 1.18fr) minmax(0, 0.95fr);
+    align-items: start;
+  }
+  .g2-ceremony-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

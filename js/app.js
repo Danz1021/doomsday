@@ -661,7 +661,8 @@ async function boot() {
         committedAt: new Date().toISOString(),
         entries: settlement.entries,
         playerResults: settlement.playerResults,
-        ...(settlement.caseReport ? {caseReport:settlement.caseReport} : {})
+        ...(settlement.caseReport ? {caseReport:settlement.caseReport} : {}),
+        ...(settlement.clownReport ? {clownReport:settlement.clownReport} : {})
       };
 
       // 2. 依字串 id 更新每位玩家的本關積分紀錄（覆寫該關，避免重複加總）
