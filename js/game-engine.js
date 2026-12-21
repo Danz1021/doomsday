@@ -12,13 +12,15 @@ import {
   saveVoiceId
 } from './sfx-voice.js';
 
-const STEP_TITLES = [
-  '1. 開場規則',
-  '2. 參賽與寄生',
-  '3. 分組抽選',
-  '4. 倒數計分',
-  '5. 結算入帳'
+const STEPS = [
+  { num: 1, short: '任務簡報', icon: '📜' },
+  { num: 2, short: '陣容與寄生', icon: '🎭' },
+  { num: 3, short: '對戰分組', icon: '⚔️' },
+  { num: 4, short: '限時挑戰', icon: '⏱️' },
+  { num: 5, short: '榮耀結算', icon: '🏆' }
 ];
+
+const RULE_ICONS = ['🎯', '⚡', '🔥', '👑'];
 
 function shuffle(arr) {
   const copy = [...arr];
@@ -36,7 +38,7 @@ function formatClock(totalSec) {
   return `${String(m).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
 }
 
-function getPointsForRank(scoringType, rank, totalEntries, isTie) {
+function getPointsForRank(scoringType, rank, isTie) {
   if (scoringType === 'team2') {
     if (isTie) return SCORING_TABLES.team2.tie;
     return rank === 1 ? SCORING_TABLES.team2.win : SCORING_TABLES.team2.loss;
@@ -58,8 +60,9 @@ export function createGameEngine({
 
   let currentGame = null;
   let session = null;
-  let swapSource = null; // { teamIdx, playerId }
+  let swapSource = null;
   let drawAnimTimer = null;
+  let isShuffling = false;
 
   // Timer runtime
   let timerInterval = null;
@@ -72,6 +75,7 @@ export function createGameEngine({
     if (drawAnimTimer) { clearInterval(drawAnimTimer); drawAnimTimer = null; }
     if (readyGoTimeout) { clearTimeout(readyGoTimeout); readyGoTimeout = null; }
     timerRunning = false;
+    isShuffling = false;
     voiceCtrl?.stop();
   }
 
@@ -92,12 +96,12 @@ export function createGameEngine({
     return {
       gameId: game.id,
       step: 1,
-      roles, // { [playerId]: 'play' | 'parasite' | 'rest' }
-      parasiteHosts: {}, // { [parasiteId]: hostPlayerId }
+      roles,
+      parasiteHosts: {},
       parasiteLocked: false,
       teamCount: game.mode === 'solo' ? 0 : (game.teamCount || 2),
-      teams: [], // [{ id, name, color, soft, memberIds: [], rawScore: 0 }]
-      soloScores: {}, // { [playerId]: number }
+      teams: [],
+      soloScores: {},
       durationSec: game.defaultSeconds || 180,
       remainingSec: game.defaultSeconds || 180,
       timeUpReached: false,
@@ -123,7 +127,6 @@ export function createGameEngine({
     const saved = gameState.sessions?.[gameId];
     if (saved && saved.gameId === gameId) {
       session = JSON.parse(JSON.stringify(saved));
-      // 補齊新加入成員的預設角色
       players.forEach(p => {
         if (!session.roles[p.id]) session.roles[p.id] = p.status === 'absent' ? 'rest' : 'play';
       });
@@ -136,18 +139,15 @@ export function createGameEngine({
   }
 
   function getActivePlayIds() {
-    const { players } = getState();
-    return players.filter(p => session.roles[p.id] === 'play').map(p => p.id);
+    return getState().players.filter(p => session.roles[p.id] === 'play').map(p => p.id);
   }
 
   function getParasiteIds() {
-    const { players } = getState();
-    return players.filter(p => session.roles[p.id] === 'parasite').map(p => p.id);
+    return getState().players.filter(p => session.roles[p.id] === 'parasite').map(p => p.id);
   }
 
   function getRestIds() {
-    const { players } = getState();
-    return players.filter(p => session.roles[p.id] === 'rest').map(p => p.id);
+    return getState().players.filter(p => session.roles[p.id] === 'rest').map(p => p.id);
   }
 
   function playerById(id) {
@@ -175,9 +175,7 @@ export function createGameEngine({
     const nextTeams = Array.from({ length: desiredTeams }, (_, i) => {
       const pal = TEAM_PALETTES[i % TEAM_PALETTES.length];
       const existing = session.teams[i];
-      const defaultName = currentGame.mode === 'pairs'
-        ? `第 ${i + 1} 組`
-        : pal.name;
+      const defaultName = currentGame.mode === 'pairs' ? `第 ${i + 1} 組` : pal.name;
       return {
         id: `team_${i + 1}`,
         name: existing?.name || defaultName,
@@ -206,7 +204,7 @@ export function createGameEngine({
         return {
           key: pid,
           name: p?.name || pid,
-          color: '#D97706',
+          color: '#F5D07A',
           memberIds: [pid],
           rawScore: Number(session.soloScores[pid] ?? 0)
         };
@@ -221,7 +219,6 @@ export function createGameEngine({
       }));
     }
 
-    // 依原始分數高到低排序（同分並列名次）
     entries.sort((a, b) => b.rawScore - a.rawScore);
 
     let lastScore = null;
@@ -234,14 +231,13 @@ export function createGameEngine({
       e.rank = currentRank;
     });
 
-    // 判斷兩隊是否平手
     const isTeam2Tie = currentGame.scoringType === 'team2'
       && entries.length === 2
       && entries[0].rawScore === entries[1].rawScore;
 
     const playerResults = {};
     entries.forEach(e => {
-      const pts = getPointsForRank(currentGame.scoringType, e.rank, entries.length, isTeam2Tie);
+      const pts = getPointsForRank(currentGame.scoringType, e.rank, isTeam2Tie);
       e.points = pts;
       e.memberIds.forEach(pid => {
         playerResults[pid] = {
@@ -255,7 +251,6 @@ export function createGameEngine({
       });
     });
 
-    // 寄生者完全同步宿主名次與積分
     parasiteIds.forEach(pid => {
       const hostId = session.parasiteHosts[pid];
       const hostRes = hostId ? playerResults[hostId] : null;
@@ -278,7 +273,6 @@ export function createGameEngine({
           };
     });
 
-    // 本關休息者 0 分、不受罰
     restIds.forEach(pid => {
       playerResults[pid] = {
         role: 'rest',
@@ -293,14 +287,24 @@ export function createGameEngine({
     return { entries, playerResults, isTeam2Tie };
   }
 
-  function avatarCircleHtml(player, size = 34) {
+  function avatarCircleHtml(player, size = 40, extraClass = '') {
     const src = player ? getAvatarSrc(player) : '';
     const initial = player ? player.name.slice(0, 1) : '?';
     return `
-      <span class="ge-avatar" style="width:${size}px; height:${size}px;">
+      <span class="ge-avatar ${extraClass}" style="width:${size}px; height:${size}px;">
         ${src ? `<img src="${src}" alt="${player.name}" />` : `<span>${initial}</span>`}
       </span>
     `;
+  }
+
+  function spawnScoreFloat(btnEl, delta) {
+    const row = btnEl.closest('.arcade-score-card');
+    if (!row) return;
+    const pop = document.createElement('span');
+    pop.className = `score-float-pop ${delta > 0 ? 'is-plus' : 'is-minus'}`;
+    pop.textContent = delta > 0 ? `+${delta}` : `${delta}`;
+    row.appendChild(pop);
+    setTimeout(() => pop.remove(), 750);
   }
 
   function goToStep(nextStep) {
@@ -308,23 +312,22 @@ export function createGameEngine({
     voiceCtrl?.stop();
     if (timerRunning) pauseTimer();
 
-    // 驗證離開步驟 2 時寄生者皆有合法宿主
     if (session.step === 2 && nextStep > 2) {
       const playIds = getActivePlayIds();
       const parasites = getParasiteIds();
       if (playIds.length < 2) {
-        showToast('至少需要 2 位正式參賽者才能開始遊戲');
+        showToast('至少需要 2 位正式參賽者才能開始挑戰');
         return;
       }
       const unbound = parasites.filter(pid => !playIds.includes(session.parasiteHosts[pid]));
       if (unbound.length > 0) {
-        showToast('請先替每位寄生者選擇一位正式參賽者作為宿主');
+        showToast('請先替每位寄生者選好一位宿主！');
         return;
       }
       if (parasites.length > 0 && !session.parasiteLocked) {
         session.parasiteLocked = true;
         SFX.bindLock();
-        showToast('已自動鎖定本關命運寄生關係');
+        showToast('命運鎖鏈已自動封印，開局不得反悔！');
       }
     }
 
@@ -335,7 +338,12 @@ export function createGameEngine({
     session.step = nextStep;
     swapSource = null;
     persist();
-    SFX.click();
+    if (nextStep === 5) {
+      SFX.victory();
+      voiceCtrl?.playFile('./assets/audio/voice/cue-settlement.mp3', '本關結算揭曉');
+    } else {
+      SFX.click();
+    }
     render();
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
@@ -356,7 +364,7 @@ export function createGameEngine({
       if (session.remainingSec === 30 && !cue30Played && session.durationSec > 35) {
         cue30Played = true;
         voiceCtrl?.playFile('./assets/audio/voice/cue-30s.mp3', '最後 30 秒提醒');
-        showToast('注意！只剩下最後 30 秒！');
+        showToast('🔥 注意！最後 30 秒衝刺！');
       } else if (session.remainingSec <= 10 && session.remainingSec >= 1) {
         SFX.urgentTick();
       } else if (session.remainingSec === 0) {
@@ -364,7 +372,7 @@ export function createGameEngine({
         session.timeUpReached = true;
         SFX.timeUp();
         voiceCtrl?.playFile('./assets/audio/voice/cue-timeup.mp3', '時間到提醒');
-        showToast('Time is up！請所有玩家停手，由主持人手動推進');
+        showToast('⏰ Time is up！全場停手！');
         persist();
         render();
         return;
@@ -404,6 +412,9 @@ export function createGameEngine({
     let idx = 0;
     const step = () => {
       numEl.textContent = seq[idx];
+      numEl.classList.remove('pop-anim');
+      void numEl.offsetWidth;
+      numEl.classList.add('pop-anim');
       if (idx < 3) SFX.urgentTick();
       else SFX.go();
       idx++;
@@ -413,7 +424,7 @@ export function createGameEngine({
         readyGoTimeout = setTimeout(() => {
           overlay.classList.remove('is-open');
           startTimer();
-        }, 620);
+        }, 640);
       }
     };
     step();
@@ -422,155 +433,217 @@ export function createGameEngine({
   function renderTimerDigitsOnly() {
     const clockEl = document.getElementById('geClockText');
     const ringEl = document.getElementById('geClockRing');
+    const reactorEl = document.getElementById('geReactorWrap');
     const toggleBtn = document.getElementById('geBtnTimerToggle');
     if (!clockEl || !ringEl) return;
 
     clockEl.textContent = formatClock(session.remainingSec);
     const ratio = session.durationSec > 0 ? session.remainingSec / session.durationSec : 0;
-    const circumference = 2 * Math.PI * 86;
+    const circumference = 2 * Math.PI * 96;
     ringEl.style.strokeDashoffset = String(circumference * (1 - ratio));
 
+    const urgent = session.remainingSec <= 10 && session.remainingSec > 0;
+    const warn = session.remainingSec <= 30 && session.remainingSec > 10;
     let strokeColor = '#30D158';
-    if (session.remainingSec <= 10) strokeColor = '#FF453A';
-    else if (session.remainingSec <= 30) strokeColor = '#F5D07A';
+    if (urgent || session.timeUpReached) strokeColor = '#FF453A';
+    else if (warn) strokeColor = '#F5D07A';
+
     ringEl.style.stroke = strokeColor;
-    clockEl.style.color = session.remainingSec <= 10 ? '#FF453A' : 'var(--ap-ink)';
+    clockEl.style.color = (urgent || session.timeUpReached) ? '#FF453A' : '#FFFDF8';
+    reactorEl?.classList.toggle('is-urgent', urgent);
+    reactorEl?.classList.toggle('is-running', timerRunning);
 
     if (toggleBtn) {
-      toggleBtn.textContent = timerRunning ? '暫停計時' : (session.remainingSec < session.durationSec && session.remainingSec > 0 ? '繼續計時' : '開始計時');
+      toggleBtn.innerHTML = timerRunning
+        ? '⏸ 暫停'
+        : (session.remainingSec < session.durationSec && session.remainingSec > 0 ? '▶ 繼續' : '▶ 開始');
     }
   }
 
-  // ==================== STAGE RENDERERS ====================
+  function updateTugBars() {
+    const rows = Array.from(rootEl.querySelectorAll('.arcade-score-card'));
+    if (!rows.length) return;
+    const vals = rows.map(r => Number(r.querySelector('.arcade-score-num')?.value) || 0);
+    const maxAbs = Math.max(10, ...vals.map(v => Math.abs(v)));
+    rows.forEach((r, i) => {
+      const bar = r.querySelector('.arcade-bar-fill');
+      if (!bar) return;
+      const pct = Math.max(6, Math.min(100, Math.round((Math.max(0, vals[i]) / maxAbs) * 100)));
+      bar.style.width = `${pct}%`;
+    });
+  }
+
+  function getBriefingVoiceSrc(voiceId) {
+    if (voiceId === 'hsiaochen' && currentGame?.id) {
+      return `./assets/audio/voice/game-${currentGame.id}.mp3`;
+    }
+    const prof = VOICE_PROFILES.find(v => v.id === voiceId) || VOICE_PROFILES[0];
+    return prof.sampleSrc;
+  }
+
+  // ==================== STAGE 1: CINEMATIC MISSION BRIEFING ====================
   function renderStep1Rules() {
     const selectedVoice = getSavedVoiceId();
-    const voiceProfile = VOICE_PROFILES.find(v => v.id === selectedVoice) || VOICE_PROFILES[0];
     const vState = voiceCtrl?.getState() || {};
+    const bg = (getState().theme === 'dark' && currentGame.darkBgOverride)
+      ? currentGame.darkBgOverride
+      : currentGame.bg;
+    const playLabel = selectedVoice === 'hsiaochen' ? '播放本關規則語音' : '試聽此聲線';
 
     return `
-      <div class="ge-hero-card" style="background:${currentGame.bg}; color:#F8F8FA;">
-        <div class="ge-hero-eyebrow display-num">${currentGame.code} · ${currentGame.category}</div>
-        <h2 class="display-title ge-hero-title">${currentGame.name}</h2>
-        <p class="display-sub ge-hero-tagline">${currentGame.tagline}</p>
-        <div class="modal-pills" style="margin-top:14px;">
-          ${currentGame.meta.map(m => `<span class="modal-pill" style="background:rgba(255,255,255,0.16); color:#FFF;">${m}</span>`).join('')}
-        </div>
-      </div>
+      <!-- Live 3D Cinematic Briefing Stage -->
+      <div class="stage-banner" style="background:${bg};">
+        <canvas id="geHero3dCanvas" data-stage-three-id="${currentGame.id}" class="stage-banner-3d"></canvas>
+        <div class="stage-banner-scrim"></div>
 
-      <div class="ge-two-col">
-        <div class="ge-panel">
-          <div class="ge-panel-title">遊戲規則說明</div>
-          <ol class="ge-rules-list">
-            ${currentGame.rules.map(r => `<li>${r}</li>`).join('')}
-          </ol>
-        </div>
-
-        <div class="ge-panel">
-          <div class="ge-panel-title">主持人語音旁白與聲線試聽</div>
-          <p class="ge-panel-sub">播放旁白時會自動壓低聖誕背景音樂，播畢自動恢復；請試聽 3 款自然人聲並挑選後續全關卡要採用的聲線：</p>
-
-          <div class="ge-voice-grid">
-            ${VOICE_PROFILES.map(v => `
-              <button type="button" class="ge-voice-chip ${v.id === selectedVoice ? 'is-selected' : ''}" data-voice-pick="${v.id}">
-                <span>${v.short}</span>
-                <span style="font-size:11px; opacity:0.75;">點擊試聽</span>
-              </button>
-            `).join('')}
+        <div class="stage-banner-content">
+          <div class="stage-banner-badges">
+            <span class="stage-code-pill display-num">${currentGame.code}</span>
+            <span class="stage-cat-pill">${currentGame.category}</span>
+            ${currentGame.meta.map(m => `<span class="stage-meta-pill">${m}</span>`).join('')}
           </div>
 
-          <div class="ge-voice-controls">
-            <button id="geVoicePlay" type="button" class="ap-btn ap-btn-primary">
-              ${vState.playing && !vState.paused ? '暫停旁白' : (vState.paused ? '繼續旁白' : `播放試聽（${voiceProfile.short}）`)}
+          <h2 class="display-title stage-banner-title">${currentGame.name}</h2>
+          <p class="display-sub stage-banner-tagline">「${currentGame.tagline}」</p>
+
+          <!-- Compact Broadcast Voice Bar integrated right into stage -->
+          <div class="broadcast-dock">
+            <button id="geVoicePlay" type="button" class="broadcast-play-btn ${vState.playing && !vState.paused ? 'is-live' : ''}">
+              <span>${vState.playing && !vState.paused ? '⏸' : '▶'}</span>
+              <span>${vState.playing && !vState.paused ? '旁白播報中' : playLabel}</span>
             </button>
-            <button id="geVoiceReplay" type="button" class="ap-btn">重播</button>
-            <button id="geVoiceSkip" type="button" class="ap-btn">跳過並繼續</button>
+
+            <div class="broadcast-voices">
+              ${VOICE_PROFILES.map(v => `
+                <button type="button" class="voice-actor-pill ${v.id === selectedVoice ? 'is-active' : ''}" data-voice-pick="${v.id}">
+                  🎙 ${v.short}
+                </button>
+              `).join('')}
+            </div>
+
+            <button id="geVoiceReplay" type="button" class="broadcast-mini-btn" title="重播語音">↺</button>
           </div>
         </div>
       </div>
 
-      <div class="ge-footer-nav">
-        <span style="font-size:13px; color:var(--ap-muted);">規則確認完畢後，進入設定本關參賽人員與命運寄生。</span>
-        <button id="geNextStep" type="button" class="ap-btn ap-btn-primary" style="padding:11px 26px;">下一步：參賽與寄生 →</button>
+      <!-- Visual Mission Cards (01 - 04) instead of dry bullet list -->
+      <div class="mission-grid">
+        ${currentGame.rules.map((rule, i) => `
+          <div class="mission-card" style="animation-delay:${i * 70}ms;">
+            <div class="mission-card-top">
+              <span class="mission-num display-num">RULE 0${i + 1}</span>
+              <span class="mission-emoji">${RULE_ICONS[i % RULE_ICONS.length]}</span>
+            </div>
+            <p class="mission-text">${rule}</p>
+          </div>
+        `).join('')}
+      </div>
+
+      <div class="stage-cta-bar">
+        <span class="stage-hint">全部玩家都聽懂規則了嗎？</span>
+        <button id="geNextStep" type="button" class="stage-primary-cta">
+          準備點名＆命運寄生 →
+        </button>
       </div>
     `;
   }
 
+  // ==================== STAGE 2: PORTRAIT ROSTER + FATE ALTAR ====================
   function renderStep2Participants() {
     const { players } = getState();
     const playIds = getActivePlayIds();
     const parasiteIds = getParasiteIds();
 
-    const roleLabels = {
-      play: { text: '正式參賽', cls: 'is-play' },
-      parasite: { text: '命運寄生', cls: 'is-parasite' },
-      rest: { text: '本關休息', cls: 'is-rest' }
+    const roleCfg = {
+      play: { badge: '⚔️ 出戰', cls: 'is-play' },
+      parasite: { badge: '👻 寄生', cls: 'is-parasite' },
+      rest: { badge: '💤 休息', cls: 'is-rest' }
     };
 
     return `
-      <div class="ge-panel">
-        <div class="ge-panel-head">
-          <div>
-            <div class="ge-panel-title">本關參賽身分確認（點擊卡片切換）</div>
-            <div class="ge-panel-sub">正式參賽 ${playIds.length} 人 · 命運寄生 ${parasiteIds.length} 人 · 本關休息 ${getRestIds().length} 人</div>
-          </div>
-          <div style="display:flex; flex-wrap:wrap; gap:8px;">
-            <button id="geBtnAllPlay" type="button" class="ap-btn">全員參賽</button>
-            <button id="geBtnDefaultParasite" type="button" class="ap-btn">套用預設寄生（#01・#04）</button>
-          </div>
+      <div class="stage-section-head">
+        <div>
+          <div class="stage-kicker display-num">STAGE 02 · CAST &amp; FATE</div>
+          <h2 class="display-title stage-h2">點選頭像決定本關身分</h2>
+          <p class="stage-sub">
+            出戰 <strong style="color:#4ADE80;">${playIds.length}</strong> 人 ·
+            命運寄生 <strong style="color:var(--ap-gold);">${parasiteIds.length}</strong> 人 ·
+            休息 <strong>${getRestIds().length}</strong> 人（點頭像循環切換）
+          </p>
         </div>
 
-        <div class="ge-roster-select-grid">
-          ${players.map(p => {
-            const role = session.roles[p.id] || 'play';
-            const meta = roleLabels[role];
-            return `
-              <button type="button" class="ge-role-card ${meta.cls}" data-cycle-role="${p.id}" ${session.parasiteLocked ? 'disabled' : ''}>
-                ${avatarCircleHtml(p, 46)}
-                <div style="min-width:0; text-align:left; flex:1;">
-                  <div style="font-size:14px; font-weight:800; color:var(--ap-ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${p.name}</div>
-                  <div style="font-size:12px; color:var(--ap-muted);">#${p.id}</div>
-                </div>
-                <span class="ge-role-pill ${meta.cls}">${meta.text}</span>
-              </button>
-            `;
-          }).join('')}
+        <div class="stage-quick-actions">
+          <button id="geBtnAllPlay" type="button" class="stage-ghost-btn" ${session.parasiteLocked ? 'disabled' : ''}>⚔️ 全員出戰</button>
+          <button id="geBtnDefaultParasite" type="button" class="stage-ghost-btn" ${session.parasiteLocked ? 'disabled' : ''}>👻 預設寄生（#01・#04）</button>
         </div>
       </div>
 
+      <!-- Tactile Portrait Token Grid (Game Character Select feel) -->
+      <div class="roster-token-grid">
+        ${players.map(p => {
+          const role = session.roles[p.id] || 'play';
+          const cfg = roleCfg[role];
+          return `
+            <button type="button" class="portrait-token ${cfg.cls}" data-cycle-role="${p.id}" ${session.parasiteLocked ? 'disabled' : ''}>
+              <div class="token-avatar-ring">
+                ${avatarCircleHtml(p, 64)}
+                <span class="token-role-tag ${cfg.cls}">${cfg.badge}</span>
+              </div>
+              <div class="token-name">${p.name}</div>
+            </button>
+          `;
+        }).join('')}
+      </div>
+
       ${parasiteIds.length > 0 ? `
-        <div class="ge-panel ge-parasite-panel">
-          <div class="ge-panel-head">
+        <!-- Dramatic Fate Parasite Altar -->
+        <div class="fate-altar ${session.parasiteLocked ? 'is-locked' : ''}">
+          <div class="fate-altar-head">
             <div>
-              <div class="ge-panel-title">命運寄生綁定（開局鎖定・共享名次與獎懲）</div>
-              <div class="ge-panel-sub">每位寄生者請點選一位「正式參賽者」作為本關宿主（允許共用宿主與跨關重選，排除自選與寄生鏈）。</div>
+              <div class="fate-kicker">✦ 命運寄生儀式 ✦</div>
+              <div class="fate-sub">「選對宿主，躺著致富；選錯宿主，陪他受苦。」開局後鎖定不得反悔。</div>
             </div>
             ${session.parasiteLocked
-              ? `<button id="geUnlockParasite" type="button" class="ap-btn ap-btn-danger">🔓 主持人解除鎖定</button>`
-              : `<button id="geLockParasite" type="button" class="ap-btn ap-btn-primary">🔒 鎖定命運綁定</button>`
+              ? `<button id="geUnlockParasite" type="button" class="stage-ghost-btn is-danger">🔓 解除封印</button>`
+              : `<button id="geLockParasite" type="button" class="fate-lock-btn">🔒 封印命運綁定</button>`
             }
           </div>
 
-          <div class="ge-parasite-list">
+          <div class="fate-links">
             ${parasiteIds.map(pid => {
               const parasite = playerById(pid);
-              const chosenHostId = session.parasiteHosts[pid] || '';
+              const hostId = session.parasiteHosts[pid] || '';
+              const host = hostId ? playerById(hostId) : null;
               return `
-                <div class="ge-parasite-row">
-                  <div class="ge-parasite-who">
-                    ${avatarCircleHtml(parasite, 40)}
-                    <div>
-                      <div style="font-size:14px; font-weight:800;">${parasite?.name || pid}</div>
-                      <div style="font-size:12px; color:var(--ap-gold);">選擇本關宿主</div>
+                <div class="fate-bond-box">
+                  <!-- Visual Bond Duo -->
+                  <div class="fate-duo">
+                    <div class="fate-node">
+                      ${avatarCircleHtml(parasite, 52)}
+                      <span>${parasite?.name || pid}</span>
+                    </div>
+
+                    <div class="fate-beam ${host ? 'is-linked' : ''}">
+                      <span class="fate-beam-line"></span>
+                      <span class="fate-beam-badge">${session.parasiteLocked ? '🔒 已封印' : (host ? '✦ 綁定中' : '請選宿主')}</span>
+                      <span class="fate-beam-line"></span>
+                    </div>
+
+                    <div class="fate-node ${host ? '' : 'is-empty'}">
+                      ${host ? avatarCircleHtml(host, 52) : `<span class="fate-empty-orb">?</span>`}
+                      <span>${host ? host.name : '尚未選擇'}</span>
                     </div>
                   </div>
-                  <div class="ge-host-chips">
+
+                  <!-- Host Picker Row -->
+                  <div class="fate-picker-row">
                     ${playIds.map(hid => {
-                      const host = playerById(hid);
-                      const active = chosenHostId === hid;
+                      const cand = playerById(hid);
+                      const chosen = hostId === hid;
                       return `
-                        <button type="button" class="ge-host-chip ${active ? 'is-chosen' : ''}" data-bind-parasite="${pid}" data-bind-host="${hid}" ${session.parasiteLocked ? 'disabled' : ''}>
-                          ${avatarCircleHtml(host, 24)}
-                          <span>${host?.name || hid}</span>
+                        <button type="button" class="fate-pick-chip ${chosen ? 'is-chosen' : ''}" data-bind-parasite="${pid}" data-bind-host="${hid}" ${session.parasiteLocked ? 'disabled' : ''}>
+                          ${avatarCircleHtml(cand, 24)}
+                          <span>${cand?.name || hid}</span>
                         </button>
                       `;
                     }).join('')}
@@ -582,15 +655,16 @@ export function createGameEngine({
         </div>
       ` : ''}
 
-      <div class="ge-footer-nav">
-        <button id="gePrevStep" type="button" class="ap-btn">← 上一步</button>
-        <button id="geNextStep" type="button" class="ap-btn ap-btn-primary" style="padding:11px 26px;">
-          ${currentGame.mode === 'solo' ? '下一步：確認個人名單 →' : '下一步：隨機／手動分組 →'}
+      <div class="stage-cta-bar">
+        <button id="gePrevStep" type="button" class="stage-ghost-btn">← 回任務簡報</button>
+        <button id="geNextStep" type="button" class="stage-primary-cta">
+          ${currentGame.mode === 'solo' ? '確認個人出戰名單 →' : '進入隨機／手動分組 →'}
         </button>
       </div>
     `;
   }
 
+  // ==================== STAGE 3: VS BATTLE ARENA / PODS ====================
   function renderStep3Grouping() {
     const parasiteIds = getParasiteIds();
     const parasitesByHost = {};
@@ -604,103 +678,114 @@ export function createGameEngine({
     if (currentGame.mode === 'solo') {
       const playIds = getActivePlayIds();
       return `
-        <div class="ge-panel">
-          <div class="ge-panel-title">本關為個人賽（共 ${playIds.length} 位正式參賽者）</div>
-          <div class="ge-panel-sub">所有參賽者將獨立計分排名；有寄生的成員將自動跟隨宿主最終名次與積分。</div>
-          <div class="ge-roster-select-grid" style="margin-top:16px;">
-            ${playIds.map(pid => {
-              const p = playerById(pid);
-              const guests = parasitesByHost[pid] || [];
-              return `
-                <div class="ge-role-card is-play" style="cursor:default;">
-                  ${avatarCircleHtml(p, 44)}
-                  <div style="text-align:left; min-width:0; flex:1;">
-                    <div style="font-size:14px; font-weight:800;">${p?.name || pid}</div>
-                    <div style="font-size:12px; color:var(--ap-muted);">${guests.length ? `寄生：${guests.join('、')}` : `#${pid}`}</div>
-                  </div>
-                </div>
-              `;
-            }).join('')}
+        <div class="stage-section-head">
+          <div>
+            <div class="stage-kicker display-num">STAGE 03 · SOLO LINEUP</div>
+            <h2 class="display-title stage-h2">個人混戰名單就位（${playIds.length} 人）</h2>
+            <p class="stage-sub">每人獨立計分，憑實力拿前 3 名特調權！</p>
           </div>
         </div>
 
-        <div class="ge-footer-nav">
-          <button id="gePrevStep" type="button" class="ap-btn">← 上一步</button>
-          <button id="geNextStep" type="button" class="ap-btn ap-btn-primary" style="padding:11px 26px;">下一步：倒數與計分 →</button>
+        <div class="roster-token-grid">
+          ${playIds.map((pid, idx) => {
+            const p = playerById(pid);
+            const guests = parasitesByHost[pid] || [];
+            return `
+              <div class="portrait-token is-play" style="cursor:default; animation-delay:${idx * 35}ms;">
+                <div class="token-avatar-ring">
+                  ${avatarCircleHtml(p, 64)}
+                  <span class="token-role-tag is-play">#${pid}</span>
+                </div>
+                <div class="token-name">${p?.name || pid}</div>
+                ${guests.length ? `<div class="token-parasite-tag">👻 ${guests.join('、')}</div>` : ''}
+              </div>
+            `;
+          }).join('')}
+        </div>
+
+        <div class="stage-cta-bar">
+          <button id="gePrevStep" type="button" class="stage-ghost-btn">← 上一步</button>
+          <button id="geNextStep" type="button" class="stage-primary-cta">進入挑戰計時台 →</button>
         </div>
       `;
     }
 
+    const isTwoTeamVs = session.teams.length === 2;
+
     return `
-      <div class="ge-panel">
-        <div class="ge-panel-head">
-          <div>
-            <div class="ge-panel-title">隊伍分組（支援隨機抽籤＋點擊交換隊友）</div>
-            <div class="ge-panel-sub">
-              ${swapSource
-                ? `已選取「${playerById(swapSource.playerId)?.name}」，請點選另一位成員立即互換隊伍（或再點一次取消）。`
-                : '點兩位不同隊伍的成員即可交換隊友，亦可直接編輯隊名或調整組數。'}
-            </div>
-          </div>
-          <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px;">
-            <label style="font-size:12px; color:var(--ap-muted); display:inline-flex; align-items:center; gap:6px;">
-              隊數
-              <select id="geTeamCountSel" class="field-select" style="width:auto; padding:6px 10px; font-size:13px;">
-                ${[2, 3, 4, 5, 6].map(n => `<option value="${n}" ${session.teamCount === n ? 'selected' : ''}>${n} 組</option>`).join('')}
-              </select>
-            </label>
-            <button id="geBtnShuffle" type="button" class="ap-btn ap-btn-primary">🎲 隨機抽籤分組</button>
-          </div>
+      <div class="stage-section-head">
+        <div>
+          <div class="stage-kicker display-num">STAGE 03 · BATTLE MATCHUP</div>
+          <h2 class="display-title stage-h2">隊伍對戰陣容</h2>
+          <p class="stage-sub">
+            ${swapSource
+              ? `✨ 已選取「<strong style="color:var(--ap-gold);">${playerById(swapSource.playerId)?.name}</strong>」— 點擊另一位隊員即可瞬間交換！`
+              : '按「隨機抽籤」享受刺激洗牌，或直接點兩位成員互換隊友、點擊隊名自由改名。'}
+          </p>
         </div>
 
-        <div class="ge-teams-grid">
-          ${session.teams.map((t, tIdx) => `
-            <div class="ge-team-card" style="border-top: 3px solid ${t.color};">
-              <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
-                <input type="text" class="ge-team-name-input" value="${t.name}" data-team-name="${tIdx}" maxlength="16" />
-                <span class="nav-pill" style="background:${t.soft}; color:${t.color};">${t.memberIds.length} 人</span>
-              </div>
-
-              <div class="ge-team-members">
-                ${t.memberIds.map(pid => {
-                  const p = playerById(pid);
-                  const guests = parasitesByHost[pid] || [];
-                  const isPicked = swapSource && swapSource.playerId === pid;
-                  return `
-                    <button type="button" class="ge-member-chip ${isPicked ? 'is-picked' : ''}" data-swap-team="${tIdx}" data-swap-player="${pid}">
-                      ${avatarCircleHtml(p, 34)}
-                      <div style="text-align:left; min-width:0; flex:1;">
-                        <div style="font-size:14px; font-weight:700; color:var(--ap-ink);">${p?.name || pid}</div>
-                        ${guests.length ? `<div style="font-size:11px; color:var(--ap-gold);">寄生：${guests.join('、')}</div>` : ''}
-                      </div>
-                    </button>
-                  `;
-                }).join('')}
-              </div>
-            </div>
-          `).join('')}
+        <div class="stage-quick-actions">
+          <select id="geTeamCountSel" class="stage-select">
+            ${[2, 3, 4, 5, 6].map(n => `<option value="${n}" ${session.teamCount === n ? 'selected' : ''}>${n} 組對戰</option>`).join('')}
+          </select>
+          <button id="geBtnShuffle" type="button" class="stage-primary-cta ${isShuffling ? 'is-spinning' : ''}" style="padding:10px 22px;">
+            🎲 隨機抽籤分組
+          </button>
         </div>
       </div>
 
-      <div class="ge-footer-nav">
-        <button id="gePrevStep" type="button" class="ap-btn">← 上一步</button>
-        <button id="geNextStep" type="button" class="ap-btn ap-btn-primary" style="padding:11px 26px;">確認分組，進入計時台 →</button>
+      <div class="${isTwoTeamVs ? 'vs-arena' : 'pods-arena'}">
+        ${session.teams.map((t, tIdx) => `
+          ${isTwoTeamVs && tIdx === 1 ? `<div class="vs-emblem display-title">VS</div>` : ''}
+          <div class="arena-team-card ${isShuffling ? 'is-shuffling' : ''}" style="--team-c:${t.color}; --team-soft:${t.soft};">
+            <div class="arena-team-head">
+              <span class="arena-team-dot"></span>
+              <input type="text" class="arena-team-input display-title" value="${t.name}" data-team-name="${tIdx}" maxlength="14" />
+              <span class="arena-team-count">${t.memberIds.length} 人</span>
+            </div>
+
+            <div class="arena-roster">
+              ${t.memberIds.map(pid => {
+                const p = playerById(pid);
+                const guests = parasitesByHost[pid] || [];
+                const picked = swapSource && swapSource.playerId === pid;
+                return `
+                  <button type="button" class="arena-player-pill ${picked ? 'is-picked' : ''}" data-swap-team="${tIdx}" data-swap-player="${pid}">
+                    ${avatarCircleHtml(p, 42)}
+                    <div class="arena-player-info">
+                      <span class="arena-player-name">${p?.name || pid}</span>
+                      ${guests.length ? `<span class="arena-player-guest">👻 ${guests.join('、')}</span>` : `<span class="arena-player-id">#${pid}</span>`}
+                    </div>
+                    <span class="arena-swap-hint">${picked ? '已選' : '⇄'}</span>
+                  </button>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        `).join('')}
+      </div>
+
+      <div class="stage-cta-bar">
+        <button id="gePrevStep" type="button" class="stage-ghost-btn">← 回陣容設定</button>
+        <button id="geNextStep" type="button" class="stage-primary-cta">陣容鎖定，開戰計時 →</button>
       </div>
     `;
   }
 
+  // ==================== STAGE 4: BROADCAST REACTOR CLOCK + SCORE ARENA ====================
   function renderStep4TimerAndScore() {
-    const circumference = 2 * Math.PI * 86;
+    const circumference = 2 * Math.PI * 96;
     const ratio = session.durationSec > 0 ? session.remainingSec / session.durationSec : 0;
     const dashOffset = circumference * (1 - ratio);
 
     const scoreRows = currentGame.mode === 'solo'
-      ? getActivePlayIds().map(pid => {
+      ? getActivePlayIds().map((pid, idx) => {
           const p = playerById(pid);
+          const pal = TEAM_PALETTES[idx % TEAM_PALETTES.length];
           return {
             key: pid,
             label: p?.name || pid,
-            color: '#F5D07A',
+            color: pal.color,
             members: [p],
             score: Number(session.soloScores[pid] ?? 0)
           };
@@ -713,150 +798,184 @@ export function createGameEngine({
           score: Number(t.rawScore ?? 0)
         }));
 
-    return `
-      <div class="ge-stage-split">
-        <!-- Left 60%: Keynote Countdown Clock -->
-        <div class="ge-panel ge-clock-panel">
-          <div class="ge-panel-title" style="text-align:center;">${currentGame.code} · 挑戰倒數計時</div>
+    const maxAbs = Math.max(10, ...scoreRows.map(r => Math.abs(r.score)));
 
-          <div class="ge-clock-wrap">
-            <svg viewBox="0 0 200 200" class="ge-clock-svg">
-              <circle cx="100" cy="100" r="86" fill="none" stroke="var(--ap-pill)" stroke-width="10"/>
-              <circle id="geClockRing" cx="100" cy="100" r="86" fill="none" stroke="#30D158" stroke-width="10"
-                stroke-linecap="round" transform="rotate(-90 100 100)"
+    return `
+      <div class="arena-live-grid">
+        <!-- Left: Broadcast Countdown Reactor -->
+        <div id="geReactorWrap" class="reactor-card ${timerRunning ? 'is-running' : ''} ${session.remainingSec <= 10 && session.remainingSec > 0 ? 'is-urgent' : ''}">
+          <div class="stage-kicker display-num">${currentGame.code} · LIVE TIMER</div>
+
+          <div class="reactor-dial">
+            <svg viewBox="0 0 220 220" class="reactor-svg">
+              <circle cx="110" cy="110" r="104" fill="none" stroke="rgba(255,255,255,0.06)" stroke-width="1.5" stroke-dasharray="4 6"/>
+              <circle cx="110" cy="110" r="96" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="11"/>
+              <circle id="geClockRing" cx="110" cy="110" r="96" fill="none" stroke="#30D158" stroke-width="11"
+                stroke-linecap="round" transform="rotate(-90 110 110)"
                 stroke-dasharray="${circumference}" stroke-dashoffset="${dashOffset}"
                 style="transition: stroke-dashoffset 0.35s linear, stroke 0.3s ease;"/>
             </svg>
-            <div class="ge-clock-center">
-              <div id="geClockText" class="display-title ge-clock-digits">${formatClock(session.remainingSec)}</div>
-              <div style="font-size:12px; color:var(--ap-muted); margin-top:4px;">
-                ${session.timeUpReached ? '時間到！等待主持人推進' : `原設定 ${formatClock(session.durationSec)}`}
+            <div class="reactor-center">
+              <div id="geClockText" class="display-title reactor-digits">${formatClock(session.remainingSec)}</div>
+              <div class="reactor-sub">
+                ${session.timeUpReached ? '⏰ 時間到！由主持人推進' : `限時 ${formatClock(session.durationSec)}`}
               </div>
             </div>
           </div>
 
-          <div class="ge-clock-actions">
-            <button id="geBtnReadyGo" type="button" class="ap-btn" style="background:linear-gradient(135deg,#D70015,#991B1B); color:#FFF; border:none;">
-              🎬 3、2、1 GO!
+          <div class="reactor-main-btns">
+            <button id="geBtnReadyGo" type="button" class="ready-go-btn">🎬 3·2·1 GO!</button>
+            <button id="geBtnTimerToggle" type="button" class="stage-primary-cta" style="padding:11px 22px;">
+              ${timerRunning ? '⏸ 暫停' : '▶ 開始'}
             </button>
-            <button id="geBtnTimerToggle" type="button" class="ap-btn ap-btn-primary">
-              ${timerRunning ? '暫停計時' : '開始計時'}
-            </button>
-            <button id="geBtnTimerReset" type="button" class="ap-btn">重置</button>
+            <button id="geBtnTimerReset" type="button" class="stage-ghost-btn">↺ 重置</button>
           </div>
 
-          <div class="ge-clock-presets">
-            <button type="button" class="ap-btn" data-add-sec="-30">-30 秒</button>
-            <button type="button" class="ap-btn" data-add-sec="30">+30 秒</button>
-            <button type="button" class="ap-btn" data-set-sec="60">1 分鐘</button>
-            <button type="button" class="ap-btn" data-set-sec="180">3 分鐘</button>
-            <button type="button" class="ap-btn" data-set-sec="300">5 分鐘</button>
+          <div class="reactor-presets">
+            <button type="button" class="preset-chip" data-add-sec="-30">-30s</button>
+            <button type="button" class="preset-chip" data-add-sec="30">+30s</button>
+            <button type="button" class="preset-chip" data-set-sec="60">1 分</button>
+            <button type="button" class="preset-chip" data-set-sec="180">3 分</button>
+            <button type="button" class="preset-chip" data-set-sec="300">5 分</button>
           </div>
         </div>
 
-        <!-- Right 40%: Live Raw Scoreboard -->
-        <div class="ge-panel">
-          <div class="ge-panel-title">即時計分台（原始分數）</div>
-          <div class="ge-panel-sub">此處記錄本關原始分數，下一步將自動依名次換算個人積分並同步寄生者。</div>
+        <!-- Right: Live Arcade Scoreboard with Animated Bars -->
+        <div class="scoreboard-panel">
+          <div class="stage-kicker display-num">LIVE SCOREBOARD</div>
+          <h3 class="display-title" style="margin:2px 0 12px; font-size:22px;">即時戰況記分板</h3>
 
-          <div class="ge-score-list">
-            ${scoreRows.map(row => `
-              <div class="ge-score-row" style="border-left: 4px solid ${row.color};">
-                <div style="min-width:0; flex:1;">
-                  <div style="font-size:15px; font-weight:800;">${row.label}</div>
-                  <div style="display:flex; flex-wrap:wrap; gap:4px; margin-top:6px;">
-                    ${row.members.map(m => avatarCircleHtml(m, 26)).join('')}
+          <div class="arcade-score-list">
+            ${scoreRows.map(row => {
+              const pct = Math.max(6, Math.min(100, Math.round((Math.max(0, row.score) / maxAbs) * 100)));
+              return `
+                <div class="arcade-score-card" style="--team-c:${row.color};">
+                  <div class="arcade-score-top">
+                    <div class="arcade-team-meta">
+                      <span class="arcade-team-title">${row.label}</span>
+                      <div class="arcade-mini-avatars">
+                        ${row.members.map(m => avatarCircleHtml(m, 26)).join('')}
+                      </div>
+                    </div>
+
+                    <div class="arcade-ctrl-group">
+                      <button type="button" class="arcade-adj-btn" data-score-key="${row.key}" data-delta="-5">-5</button>
+                      <button type="button" class="arcade-adj-btn" data-score-key="${row.key}" data-delta="-1">-1</button>
+                      <input type="number" class="arcade-score-num display-title" value="${row.score}" data-score-input="${row.key}" />
+                      <button type="button" class="arcade-adj-btn is-plus" data-score-key="${row.key}" data-delta="1">+1</button>
+                      <button type="button" class="arcade-adj-btn is-plus" data-score-key="${row.key}" data-delta="5">+5</button>
+                    </div>
+                  </div>
+                  <div class="arcade-bar-track">
+                    <div class="arcade-bar-fill" style="width:${pct}%;"></div>
                   </div>
                 </div>
-                <div class="ge-score-ctrl">
-                  <button type="button" class="ge-step-btn" data-score-key="${row.key}" data-delta="-5">-5</button>
-                  <button type="button" class="ge-step-btn" data-score-key="${row.key}" data-delta="-1">-1</button>
-                  <input type="number" class="ge-score-input" value="${row.score}" data-score-input="${row.key}" />
-                  <button type="button" class="ge-step-btn" data-score-key="${row.key}" data-delta="1">+1</button>
-                  <button type="button" class="ge-step-btn" data-score-key="${row.key}" data-delta="5">+5</button>
-                </div>
-              </div>
-            `).join('')}
+              `;
+            }).join('')}
           </div>
         </div>
       </div>
 
-      <div class="ge-footer-nav">
-        <button id="gePrevStep" type="button" class="ap-btn">← 返回分組</button>
-        <button id="geNextStep" type="button" class="ap-btn ap-btn-primary" style="padding:11px 26px;">進入結算與個人積分 →</button>
+      <div class="stage-cta-bar">
+        <button id="gePrevStep" type="button" class="stage-ghost-btn">← 調整分組</button>
+        <button id="geNextStep" type="button" class="stage-primary-cta">揭曉本關排名＆積分 →</button>
       </div>
 
-      <!-- 3-2-1 GO Fullscreen Overlay -->
+      <!-- Fullscreen 3-2-1 GO Overlay -->
       <div id="geReadyOverlay" class="ge-ready-overlay">
         <div id="geReadyNum" class="display-title ge-ready-num">3</div>
       </div>
     `;
   }
 
+  // ==================== STAGE 5: CHAMPION PODIUM & TICKETS ====================
   function renderStep5Settlement() {
     const { entries, playerResults, isTeam2Tie } = computeSettlement();
     const { players } = getState();
-    const medals = ['🥇', '🥈', '🥉'];
+    const topThree = entries.slice(0, 3);
+    // Podium visual order: 2nd (left), 1st (center elevated), 3rd (right)
+    const podiumOrder = topThree.length >= 3
+      ? [topThree[1], topThree[0], topThree[2]]
+      : (topThree.length === 2 ? [topThree[0], topThree[1]] : topThree);
+
+    const confettiPieces = Array.from({ length: 18 }, (_, i) => {
+      const colors = ['#F5D07A', '#E11D48', '#30D158', '#60A5FA', '#FFFDF8'];
+      return `<span class="confetti-bit" style="left:${4 + i * 5.3}%; animation-delay:${(i % 6) * 0.25}s; background:${colors[i % colors.length]};"></span>`;
+    }).join('');
 
     return `
-      <div class="ge-panel">
-        <div class="ge-panel-title">${currentGame.code}｜${currentGame.name} — 單關排名揭曉</div>
-        <div class="ge-panel-sub">
-          ${isTeam2Tie ? '兩隊原始分數平手，雙方各獲平手個人積分 +6 分。' : '已依原始分數排序並依需求書換算個人積分，寄生者自動同步宿主成績。'}
-        </div>
+      <!-- Celebration Champion Podium -->
+      <div class="podium-stage">
+        <div class="confetti-rain" aria-hidden="true">${confettiPieces}</div>
+        <div class="stage-kicker display-num" style="text-align:center;">${currentGame.code} · OFFICIAL RESULT</div>
+        <h2 class="display-title podium-headline">${currentGame.name}・榮耀揭曉</h2>
+        <p class="podium-sub">
+          ${isTeam2Tie ? '🤝 雙方戰成平手，各自帶走 +6 個人積分！' : '原始分數結算完畢，個人積分已自動換算並同步寄生者！'}
+        </p>
 
-        <div class="ge-rank-list">
-          ${entries.map(e => `
-            <div class="ge-rank-row" style="border-left: 4px solid ${e.color};">
-              <div style="display:flex; align-items:center; gap:12px; min-width:0;">
-                <span style="font-size:24px; width:34px; text-align:center;">${medals[e.rank - 1] || `#${e.rank}`}</span>
-                <div style="min-width:0;">
-                  <div style="font-size:17px; font-weight:900;">${e.name}</div>
-                  <div style="display:flex; flex-wrap:wrap; gap:4px; margin-top:6px;">
-                    ${e.memberIds.map(pid => {
-                      const p = playerById(pid);
-                      return `<span class="nav-pill" style="padding:3px 9px 3px 4px; gap:6px;">${avatarCircleHtml(p, 22)}${p?.name || pid}</span>`;
-                    }).join('')}
-                  </div>
+        <div class="podium-grid">
+          ${podiumOrder.map(e => {
+            const isChamp = e.rank === 1;
+            const medal = e.rank === 1 ? '🥇' : (e.rank === 2 ? '🥈' : '🥉');
+            return `
+              <div class="podium-pillar ${isChamp ? 'is-champ' : ''}" style="--team-c:${e.color};">
+                <div class="podium-medal">${medal}</div>
+                <div class="podium-rank-label">第 ${e.rank} 名</div>
+                <div class="podium-team-name display-title">${e.name}</div>
+                <div class="podium-avatars">
+                  ${e.memberIds.map(pid => avatarCircleHtml(playerById(pid), isChamp ? 44 : 36)).join('')}
+                </div>
+                <div class="podium-score-pill">
+                  <span>原始 ${e.rawScore} 分</span>
+                  <strong>+${e.points} 積分</strong>
                 </div>
               </div>
-
-              <div style="text-align:right; flex-shrink:0;">
-                <div style="font-size:12px; color:var(--ap-muted);">原始分數 ${e.rawScore}</div>
-                <div style="font-size:20px; font-weight:900; color:var(--ap-gold);">+${e.points} 積分</div>
-              </div>
-            </div>
-          `).join('')}
+            `;
+          }).join('')}
         </div>
+
+        ${entries.length > 3 ? `
+          <div class="podium-rest-list">
+            ${entries.slice(3).map(e => `
+              <div class="podium-rest-row">
+                <span><strong>#${e.rank}</strong> ${e.name}</span>
+                <span>原始 ${e.rawScore} 分 · <strong style="color:var(--ap-gold);">+${e.points} 積分</strong></span>
+              </div>
+            `).join('')}
+          </div>
+        ` : ''}
       </div>
 
-      <div class="ge-panel">
-        <div class="ge-panel-title">12 人個人積分入帳預覽（含命運寄生同步）</div>
-        <div class="ge-settle-grid">
+      <!-- 12 Collectible Point Tickets -->
+      <div class="tickets-section">
+        <div class="stage-kicker display-num">PERSONAL POINTS · 12 PLAYERS</div>
+        <h3 class="display-title" style="margin:2px 0 14px; font-size:20px;">全員個人積分入帳清單</h3>
+
+        <div class="tickets-grid">
           ${players.map(p => {
             const r = playerResults[p.id] || { role: 'rest', rank: null, points: 0, teamName: '本關休息' };
             const hostName = r.hostId ? (playerById(r.hostId)?.name || r.hostId) : '';
-            const badgeText = r.role === 'parasite'
-              ? `寄生 → ${hostName}`
-              : (r.role === 'rest' ? '本關休息' : `第 ${r.rank} 名 · ${r.teamName}`);
+            const sub = r.role === 'parasite'
+              ? `👻 寄生 → ${hostName}`
+              : (r.role === 'rest' ? '💤 本關休息' : `第 ${r.rank} 名 · ${r.teamName}`);
             return `
-              <div class="ge-settle-chip">
-                ${avatarCircleHtml(p, 36)}
+              <div class="point-ticket ${r.role === 'parasite' ? 'is-parasite' : ''} ${r.points >= 10 ? 'is-gold' : ''}">
+                ${avatarCircleHtml(p, 42)}
                 <div style="min-width:0; flex:1;">
-                  <div style="font-size:14px; font-weight:800;">${p.name}</div>
-                  <div style="font-size:12px; color:${r.role === 'parasite' ? 'var(--ap-gold)' : 'var(--ap-muted)'};">${badgeText}</div>
+                  <div class="ticket-name">${p.name}</div>
+                  <div class="ticket-sub">${sub}</div>
                 </div>
-                <span style="font-size:15px; font-weight:900; color:${r.points > 0 ? 'var(--ap-green)' : 'var(--ap-muted)'};">+${r.points}</span>
+                <div class="ticket-pts display-title">+${r.points}</div>
               </div>
             `;
           }).join('')}
         </div>
       </div>
 
-      <div class="ge-footer-nav">
-        <button id="gePrevStep" type="button" class="ap-btn">← 返回修正分數</button>
-        <button id="geBtnCommit" type="button" class="ap-btn ap-btn-primary" style="padding:12px 28px; background:linear-gradient(135deg,#16A34A,#15803D);">
-          🏆 確認結算入帳並返回大廳
+      <div class="stage-cta-bar">
+        <button id="gePrevStep" type="button" class="stage-ghost-btn">← 返回修正分數</button>
+        <button id="geBtnCommit" type="button" class="stage-commit-cta">
+          🏆 確認入帳並點亮大廳進度
         </button>
       </div>
     `;
@@ -874,32 +993,36 @@ export function createGameEngine({
     else bodyHtml = renderStep5Settlement();
 
     rootEl.innerHTML = `
-      <div class="ge-topbar">
+      <div class="quest-topbar">
         <button id="geBackLobby" type="button" class="back-pill">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
-          暫存並返回大廳
+          暫存返回大廳
         </button>
-        <div class="ge-step-pills">
-          ${STEP_TITLES.map((label, i) => {
-            const num = i + 1;
-            const cls = num === session.step ? 'is-current' : (num < session.step ? 'is-done' : '');
-            return `<button type="button" class="ge-step-pill ${cls}" data-jump-step="${num}">${label}</button>`;
+
+        <div class="quest-track">
+          ${STEPS.map(s => {
+            const cls = s.num === session.step ? 'is-current' : (s.num < session.step ? 'is-done' : '');
+            return `
+              <button type="button" class="quest-node ${cls}" data-jump-step="${s.num}">
+                <span class="quest-icon">${s.num < session.step ? '✓' : s.icon}</span>
+                <span class="quest-label">${s.short}</span>
+              </button>
+            `;
           }).join('')}
         </div>
       </div>
 
-      <div class="ge-body">
+      <div class="quest-stage-body">
         ${bodyHtml}
       </div>
     `;
 
-    // Global stage nav
+    // Global nav bindings
     document.getElementById('geBackLobby')?.addEventListener('click', () => {
       stopAllRuntime();
       persist();
       onExitToLobby?.();
     });
-
     rootEl.querySelectorAll('[data-jump-step]').forEach(btn => {
       btn.addEventListener('click', () => goToStep(parseInt(btn.dataset.jumpStep, 10)));
     });
@@ -913,7 +1036,7 @@ export function createGameEngine({
           const id = btn.dataset.voicePick;
           saveVoiceId(id);
           const prof = VOICE_PROFILES.find(v => v.id === id);
-          if (prof) voiceCtrl?.playFile(prof.sampleSrc, prof.name);
+          if (prof) voiceCtrl?.playFile(getBriefingVoiceSrc(id), prof.name);
           render();
         });
       });
@@ -922,18 +1045,16 @@ export function createGameEngine({
         if (vState?.playing || vState?.paused) {
           voiceCtrl.togglePause();
         } else {
-          const prof = VOICE_PROFILES.find(v => v.id === getSavedVoiceId()) || VOICE_PROFILES[0];
-          voiceCtrl?.playFile(prof.sampleSrc, prof.name);
+          const vid = getSavedVoiceId();
+          const prof = VOICE_PROFILES.find(v => v.id === vid) || VOICE_PROFILES[0];
+          voiceCtrl?.playFile(getBriefingVoiceSrc(vid), prof.name);
         }
         render();
       });
       document.getElementById('geVoiceReplay')?.addEventListener('click', () => {
-        const prof = VOICE_PROFILES.find(v => v.id === getSavedVoiceId()) || VOICE_PROFILES[0];
-        voiceCtrl?.playFile(prof.sampleSrc, prof.name);
-      });
-      document.getElementById('geVoiceSkip')?.addEventListener('click', () => {
-        voiceCtrl?.stop();
-        goToStep(2);
+        const vid = getSavedVoiceId();
+        const prof = VOICE_PROFILES.find(v => v.id === vid) || VOICE_PROFILES[0];
+        voiceCtrl?.playFile(getBriefingVoiceSrc(vid), prof.name);
       });
     }
 
@@ -961,9 +1082,7 @@ export function createGameEngine({
           if (session.parasiteLocked) return;
           const pid = btn.dataset.cycleRole;
           const order = ['play', 'parasite', 'rest'];
-          const next = order[(order.indexOf(session.roles[pid] || 'play') + 1) % order.length];
-          session.roles[pid] = next;
-          // 清理不合法的寄生綁定（宿主不再是正式參賽者）
+          session.roles[pid] = order[(order.indexOf(session.roles[pid] || 'play') + 1) % order.length];
           Object.keys(session.parasiteHosts).forEach(k => {
             if (session.roles[k] !== 'parasite' || session.roles[session.parasiteHosts[k]] !== 'play') {
               delete session.parasiteHosts[k];
@@ -979,7 +1098,7 @@ export function createGameEngine({
           if (session.parasiteLocked) return;
           session.parasiteHosts[btn.dataset.bindParasite] = btn.dataset.bindHost;
           persist();
-          SFX.click();
+          SFX.correct();
           render();
         });
       });
@@ -988,17 +1107,18 @@ export function createGameEngine({
         const parasites = getParasiteIds();
         const unbound = parasites.filter(pid => !playIds.includes(session.parasiteHosts[pid]));
         if (unbound.length > 0) {
-          showToast('請先替每位寄生者選擇宿主再鎖定');
+          showToast('請先替每位寄生者選擇宿主再封印');
           return;
         }
         session.parasiteLocked = true;
         persist();
         SFX.bindLock();
-        showToast('命運寄生已鎖定！開局後不可反悔');
+        voiceCtrl?.playFile('./assets/audio/voice/cue-parasite-locked.mp3', '命運寄生封印');
+        showToast('🔒 命運寄生已封印！開局後不可反悔');
         render();
       });
       document.getElementById('geUnlockParasite')?.addEventListener('click', () => {
-        if (!confirm('確定要解除命運寄生鎖定進行修改嗎？')) return;
+        if (!confirm('確定要解除命運封印進行修改嗎？')) return;
         session.parasiteLocked = false;
         persist();
         render();
@@ -1016,6 +1136,7 @@ export function createGameEngine({
       });
       document.getElementById('geBtnShuffle')?.addEventListener('click', () => {
         if (drawAnimTimer) return;
+        isShuffling = true;
         let ticks = 0;
         drawAnimTimer = setInterval(() => {
           ensureTeamsInitialized(true);
@@ -1025,11 +1146,13 @@ export function createGameEngine({
           if (ticks >= 8) {
             clearInterval(drawAnimTimer);
             drawAnimTimer = null;
+            isShuffling = false;
             SFX.go();
             persist();
-            showToast('隨機抽籤分組完成！');
+            render();
+            showToast('🎲 隨機抽籤分組完成！');
           }
-        }, 110);
+        }, 105);
       });
       rootEl.querySelectorAll('[data-team-name]').forEach(input => {
         input.addEventListener('input', () => {
@@ -1063,7 +1186,7 @@ export function createGameEngine({
             tA.memberIds[idxA] = pid;
             tB.memberIds[idxB] = swapSource.playerId;
             SFX.correct();
-            showToast('已交換兩位成員隊伍');
+            showToast('⇄ 已交換兩位隊員！');
           }
           swapSource = null;
           persist();
@@ -1113,6 +1236,7 @@ export function createGameEngine({
           if (team) team.rawScore = num;
         }
         persist();
+        updateTugBars();
       };
 
       rootEl.querySelectorAll('[data-score-key]').forEach(btn => {
@@ -1123,6 +1247,7 @@ export function createGameEngine({
           const nextVal = (Number(input?.value) || 0) + delta;
           if (input) input.value = String(nextVal);
           applyScore(key, nextVal);
+          spawnScoreFloat(btn, delta);
           if (delta > 0) SFX.correct();
           else SFX.click();
         });
@@ -1147,6 +1272,7 @@ export function createGameEngine({
 
   return {
     openGame,
-    stopAllRuntime
+    stopAllRuntime,
+    getActiveStageGameId: () => (currentGame && session?.step === 1 ? currentGame.id : null)
   };
 }

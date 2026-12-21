@@ -443,6 +443,11 @@ function renderStaticAll() {
     document.querySelectorAll('canvas[data-three-id]').forEach(cv => {
       renderSceneToCanvas(cv.dataset.threeId, cv, false, 0.5);
     });
+  } else if (state.view === 'game') {
+    const stageCv = document.getElementById('geHero3dCanvas');
+    if (stageCv && stageCv.clientWidth > 0 && stageCv.dataset.stageThreeId) {
+      renderSceneToCanvas(stageCv.dataset.stageThreeId, stageCv, false, 0.5);
+    }
   }
 }
 
@@ -507,6 +512,11 @@ function animateLoop(now) {
     visibleCardCanvases.forEach(cv => {
       renderSceneToCanvas(cv.dataset.threeId, cv, false);
     });
+  } else if (state.view === 'game') {
+    const stageCv = document.getElementById('geHero3dCanvas');
+    if (stageCv && stageCv.clientWidth > 0 && stageCv.dataset.stageThreeId) {
+      renderSceneToCanvas(stageCv.dataset.stageThreeId, stageCv, false);
+    }
   }
 
   rafId = requestAnimationFrame(animateLoop);
