@@ -2,6 +2,10 @@
   {
     "id": "01",
     "name": "示範玩家",
-    "avatar": "assets/avatars/01.png"
+    "avatar": "assets/avatars/01.png",
+    "roleNote": "",
+    "cardTheme": "mastermind",
+    "title": "角色稱號範例",
+    "bio": "一句簡短有趣的個人介紹文字。"
   }
 ]

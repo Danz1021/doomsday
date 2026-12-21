@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>2026 聖誕跨年遊戲大挑戰</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./css/styles.css" />
+</head>
+<body class="mode-dark">
+  <canvas id="snowCanvas" aria-hidden="true"></canvas>
+
+  <!-- Global Top Nav -->
+  <header class="ap-nav">
+    <div class="nav-inner">
+      <div class="nav-actions">
+        <!-- Apple iOS Music Control Pill + Popover -->
+        <div class="music-menu-wrap">
+          <button id="btnMusicPill" type="button" class="music-pill" aria-expanded="false" aria-controls="musicPopover" title="聖誕背景音樂">
+            <span id="musicEq" class="music-eq" aria-hidden="true">
+              <span></span><span></span><span></span>
+            </span>
+            <span id="musicPillText" class="music-pill-text">開啟聖誕音樂</span>
+          </button>
+
+          <div id="musicPopover" class="music-popover" role="dialog" aria-label="聖誕音樂控制">
+            <div class="music-pop-head">
+              <div style="min-width:0;">
+                <div class="music-pop-eyebrow">CHRISTMAS BGM · CC BY 4.0</div>
+                <div id="musicNowTitle" class="music-pop-title">Deck the Halls</div>
+                <div id="musicNowSub" class="music-pop-sub">歡樂聖誕管弦 · Kevin MacLeod</div>
+              </div>
+              <button id="btnMusicPlayPause" type="button" class="music-play-orb" aria-label="播放或暫停">
+                <span id="musicPlayIcon"></span>
+              </button>
+            </div>
+
+            <div class="music-transport">
+              <button id="btnMusicPrev" type="button" class="icon-circle-btn" style="width:30px; height:30px;" title="上一首" aria-label="上一首">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><polygon points="19 20 9 12 19 4 19 20"/><rect x="5" y="4" width="2.5" height="16" rx="1"/></svg>
+              </button>
+              <div class="music-vol-wrap">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--ap-muted); flex-shrink:0;"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
+                <input id="musicVolSlider" class="music-vol-slider" type="range" min="0" max="100" value="42" aria-label="音量" />
+                <span id="musicVolPct" style="font-size:12px; color:var(--ap-muted); min-width:34px; text-align:right; font-variant-numeric:tabular-nums;">42%</span>
+              </div>
+              <button id="btnMusicNext" type="button" class="icon-circle-btn" style="width:30px; height:30px;" title="下一首" aria-label="下一首">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 4 15 12 5 20 5 4"/><rect x="16.5" y="4" width="2.5" height="16" rx="1"/></svg>
+              </button>
+            </div>
+
+            <div id="musicTrackList" class="music-track-list"></div>
+          </div>
+        </div>
+
+        <div class="nav-pill desktop-only">
+          <span style="color: var(--ap-muted);">進度</span>
+          <span id="navProgressNum" style="font-variant-numeric: tabular-nums;">0 / 6</span>
+          <span id="navProgressBars" class="progress-bars"></span>
+        </div>
+
+        <button id="btnEcoToggle" type="button" class="icon-circle-btn" title="切換省電模式（降低動畫耗能）" aria-label="切換省電模式">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>
+          </svg>
+        </button>
+
+        <button id="btnThemeToggle" type="button" class="icon-circle-btn" title="切換淺色／深色主題" aria-label="切換淺色或深色主題">
+          <span id="themeBtnIcon"></span>
+        </button>
+
+        <button id="btnFullscreen" type="button" class="icon-circle-btn" title="全螢幕模式" aria-label="全螢幕模式">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="main-wrap">
+    <!-- ==================== VIEW 1: LOBBY ==================== -->
+    <section id="viewLobby" class="view-panel is-active">
+      <div class="hero-section">
+        <div class="holiday-aura" aria-hidden="true"></div>
+        <div class="hero-row">
+          <div style="max-width: 660px;">
+            <div class="display-num hero-eyebrow">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none">
+                <path d="M12 12.5C10.2 8.2 5.6 6.2 2.6 8C4.4 11.4 7.2 13.8 12 12.5Z" fill="var(--ap-green)"/>
+                <path d="M12 12.5C13.8 8.2 18.4 6.2 21.4 8C19.6 11.4 16.8 13.8 12 12.5Z" fill="var(--ap-green)" opacity="0.82"/>
+                <circle cx="12" cy="14.2" r="2.3" fill="var(--ap-red)"/>
+                <circle cx="9.5" cy="16" r="1.8" fill="var(--ap-red)"/>
+                <circle cx="14.5" cy="16" r="1.8" fill="var(--ap-red)"/>
+              </svg>
+              <span>CHRISTMAS &amp; NYE · 2026.12.31</span>
+            </div>
+
+            <h1 class="display-title ap-hero-title hero-headline">聖誕跨年遊戲大挑戰</h1>
+
+            <p class="display-sub hero-sub">
+              十二位好友，六場限時考驗。<strong>隊友只是暫時的，積分才是永遠的。</strong>
+            </p>
+
+            <div class="mobile-progress-bar">
+              <span style="color: var(--ap-muted); font-weight: 600;">
+                活動進度 <strong id="mobileProgressNum" style="color: var(--ap-ink); margin-left: 4px;">0 / 6</strong>
+              </span>
+              <span id="mobileProgressBars" class="progress-bars"></span>
+            </div>
+          </div>
+
+          <div class="hero-ornament">
+            <div class="hero-ornament-canvas-wrap">
+              <canvas id="hero3dCanvas" style="width:100%; height:100%; display:block;"></canvas>
+            </div>
+            <div style="text-align: right;">
+              <div class="display-num" style="font-size: 12px; color: var(--ap-muted);">2026 SEASON FINALE</div>
+              <div id="heroScoreProgress" class="display-title" style="font-size: 26px; margin-top: 4px;">0 / 6 關</div>
+              <div id="heroUnlockHint" style="font-size: 12px; color: var(--ap-muted); margin-top: 4px;">尚餘 6 關解鎖總排行榜</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="bentoGrid" class="bento-grid"></div>
+    </section>
+
+    <!-- ==================== VIEW 2: PARTICIPANTS ==================== -->
+    <section id="viewPlayers" class="view-panel">
+      <div class="page-header">
+        <button id="btnBackLobby" type="button" class="back-pill">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+          返回遊戲大廳
+        </button>
+
+        <div class="page-header-row">
+          <div>
+            <h1 class="display-title ap-hero-title page-title">參與人員</h1>
+            <p class="page-sub">點擊任一位成員可編輯名稱、替換頭像、設定角色風格與出席狀態，並查看個人戰績。</p>
+          </div>
+
+          <div class="roster-toolbar">
+            <button id="btnAddPlayer" type="button" class="ap-btn ap-btn-primary">＋ 新增成員</button>
+            <button id="btnImportPack" type="button" class="ap-btn">匯入名單</button>
+            <button id="btnResetPlayers" type="button" class="ap-btn">重置預設名單</button>
+            <input id="importPackInput" type="file" accept="application/json,.json" hidden />
+          </div>
+        </div>
+      </div>
+
+      <div id="rosterStats" class="roster-stats-bar"></div>
+      <div id="playersGrid" class="players-grid"></div>
+    </section>
+  </main>
+
+  <!-- Floating iOS Liquid Glass Dock -->
+  <nav class="dock-wrap" aria-label="主要導覽">
+    <div class="liquid-dock">
+      <button id="dockLobbyBtn" type="button" class="dock-btn is-current">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>
+        <span>大廳</span>
+      </button>
+
+      <span class="dock-divider"></span>
+
+      <button id="dockPlayersBtn" type="button" class="dock-btn">
+        <span id="dockAvatars" class="dock-avatars"></span>
+        <span id="dockPlayersCount">參與人員 12</span>
+      </button>
+
+      <span class="dock-divider"></span>
+
+      <button id="dockLeaderboardBtn" type="button" class="dock-btn">
+        <span id="dockLockIcon"></span>
+        <span id="dockLeaderboardLabel">總排行榜</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Game Detail Modal -->
+  <div id="gameModal" class="modal-backdrop">
+    <div class="modal-sheet">
+      <div id="gmBanner" class="modal-banner">
+        <canvas id="modal3dCanvas"></canvas>
+        <div id="gmGlass" class="seamless-glass-dark" style="border-radius: 0; z-index: 3;"></div>
+
+        <div style="position:relative; z-index:10; display:flex; align-items:center; justify-content:space-between; pointer-events:none;">
+          <span id="gmCode" class="display-num" style="font-size:12px; padding:5px 12px; border-radius:999px; backdrop-filter:blur(12px);"></span>
+          <button id="gmCloseBtn" type="button" class="modal-close-btn" style="pointer-events:auto;" aria-label="關閉">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
+
+        <div style="position:relative; z-index:10; display:flex; align-items:flex-end; justify-content:space-between; gap:12px; pointer-events:none;">
+          <div>
+            <h3 id="gmTitle" class="display-title" style="margin:0; font-size:28px; line-height:1.2;"></h3>
+            <p id="gmTagline" class="display-sub" style="margin:6px 0 0; font-size:14px; opacity:0.9;"></p>
+          </div>
+          <span style="font-size:12px; font-weight:600; padding:5px 10px; border-radius:999px; background:rgba(0,0,0,0.34); color:#fff; backdrop-filter:blur(10px); white-space:nowrap;">拖曳旋轉 3D</span>
+        </div>
+      </div>
+
+      <div class="modal-body">
+        <div id="gmMetaPills" class="modal-pills"></div>
+        <p id="gmDesc" style="margin:0; font-size:14px; line-height:1.65; color:var(--ap-muted);"></p>
+        <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; padding-top:4px;">
+          <span style="font-size:12px; color:var(--ap-muted);">支援命運寄生 · 規則語音旁白 · 自動保存</span>
+          <button id="gmStartBtn" type="button" class="ap-btn ap-btn-primary" style="padding:10px 24px; font-size:14px;">進入關卡</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Player Contact / Edit Sheet Modal -->
+  <div id="playerModal" class="modal-backdrop">
+    <div class="modal-sheet">
+      <div id="pmHero" class="contact-hero contact-hero-themed theme-mastermind">
+        <div id="pmWatermark" class="player-watermark" aria-hidden="true"></div>
+        <button id="pmCloseBtn" type="button" class="modal-close-btn" style="position:absolute; top:16px; right:16px; z-index:4;" aria-label="關閉">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+
+        <span id="pmIdBadge" class="nav-pill" style="color:var(--ap-muted); position:relative; z-index:2;">編號 #01</span>
+
+        <div class="contact-avatar-lg" style="position:relative; z-index:2; box-shadow: 0 0 0 3px var(--pc-ring), 0 14px 36px rgba(0,0,0,0.16);">
+          <img id="pmAvatarImg" src="" alt="玩家頭像" />
+          <div id="pmAvatarFallback" class="avatar-fallback" style="display:none;"></div>
+        </div>
+
+        <h3 id="pmTitle" class="display-title" style="margin:0; font-size:24px; position:relative; z-index:2;"></h3>
+        <span id="pmPersonaBadge" class="player-title-pill" style="display:none;"></span>
+        <p id="pmBioQuote" class="contact-bio-quote" style="display:none; position:relative; z-index:2;"></p>
+
+        <label class="ap-btn" style="padding:7px 14px; font-size:12px; position:relative; z-index:2;">
+          更換頭像圖片
+          <input id="pmAvatarFile" type="file" accept="image/*" hidden />
+        </label>
+      </div>
+
+      <form id="playerForm" class="modal-body">
+        <div style="display:grid; grid-template-columns: 100px 1fr; gap:12px;">
+          <div class="field-group">
+            <label class="field-label" for="pmInputId">編號 ID</label>
+            <input id="pmInputId" class="field-input" type="text" maxlength="8" required />
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="pmInputName">顯示名稱</label>
+            <input id="pmInputName" class="field-input" type="text" maxlength="20" placeholder="例如：示範玩家" required />
+          </div>
+        </div>
+
+        <div style="display:grid; grid-template-columns: 1fr 1fr; gap:12px;">
+          <div class="field-group">
+            <label class="field-label" for="pmInputTitle">角色稱號</label>
+            <input id="pmInputTitle" class="field-input" type="text" maxlength="20" placeholder="例如：幕後主謀" />
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="pmInputTheme">角色卡主題風格</label>
+            <select id="pmInputTheme" class="field-select"></select>
+          </div>
+        </div>
+
+        <div class="field-group">
+          <label class="field-label" for="pmInputBio">角色介紹</label>
+          <input id="pmInputBio" class="field-input" type="text" maxlength="60" placeholder="一句話介紹這位好友的特色" />
+        </div>
+
+        <div class="field-group">
+          <span class="field-label">出席狀態</span>
+          <div class="segmented-control">
+            <button type="button" class="seg-btn is-selected" data-pm-status="active">出席中</button>
+            <button type="button" class="seg-btn" data-pm-status="rest">本輪休息</button>
+            <button type="button" class="seg-btn" data-pm-status="absent">未出席</button>
+          </div>
+        </div>
+
+        <div class="field-group">
+          <span class="field-label">六關個人戰績</span>
+          <div id="pmRecords" class="record-grid"></div>
+        </div>
+
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; padding-top:4px;">
+          <button id="pmDeleteBtn" type="button" class="ap-btn ap-btn-danger">移除此成員</button>
+          <button type="submit" class="ap-btn ap-btn-primary" style="padding:10px 24px;">儲存變更</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
