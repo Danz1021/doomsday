@@ -2,7 +2,7 @@
 import { SCORING_TABLES } from './games-data.js';
 import { getAvatarSrc } from './players-ui.js';
 import { SFX } from './sfx-voice.js';
-import { renderSceneToCanvas } from './three-stage.js';
+
 
 const ROUND_SECONDS = 60;
 const CIRCUMFERENCE = 2 * Math.PI * 96;
@@ -22,6 +22,30 @@ function shuffleArr(arr) {
   return copy;
 }
 
+// Five-bit rows for the LED timer and the start signal.
+const glyphs = {
+  0:[14,27,27,27,27,27,14], 1:[4,12,28,12,12,12,31],
+  2:[30,3,3,14,24,24,31], 3:[30,3,3,14,3,3,30],
+  4:[6,14,22,22,31,6,6], 5:[31,24,24,30,3,3,30],
+  6:[14,24,24,30,27,27,14], 7:[31,3,6,6,12,12,12],
+  8:[14,27,27,14,27,27,14], 9:[14,27,27,15,3,3,14],
+  ':':[0,4,4,0,4,4,0], G:[14,27,24,31,27,27,14],
+  O:[14,27,27,27,27,27,14], '!':[12,12,12,12,12,0,12]
+};
+function led(text) {
+  let x = 0, path = '';
+  for (const ch of text) {
+    if (ch === ':') x -= 2;
+    glyphs[ch].forEach((row, y) => {
+      for (let i = 0; i < 5; i++) {
+        if (row & (16 >> i)) path += `M${x+i} ${y}h1v1h-1Z`;
+      }
+    });
+    x += ch === ':' ? 4 : 6;
+  }
+  return `<span class="g2-readout">${text}</span><svg class="g2-led" aria-hidden="true" viewBox="0 0 ${x-1} 7"><path fill="currentColor" d="${path}"/></svg>`;
+}
+
 function fmtClock(sec) {
   const s = Math.max(0, Math.ceil(sec));
   const m = Math.floor(s / 60);
@@ -38,6 +62,7 @@ function avatarHtml(player, size = 44) {
 }
 
 function pointsForRank(rank, totalTeams) {
+  if (rank === totalTeams) return 3;
   const table = totalTeams <= 5 ? SCORING_TABLES.rank5 : SCORING_TABLES.rank6;
   const idx = Math.min(Math.max(0, rank - 1), table.length - 1);
   return table[idx];
@@ -217,14 +242,16 @@ export function computeClownRanking(session, players) {
   const maxRank = ordered.length ? Math.max(...ordered.map(e => e.rank)) : null;
   const hasExplicitLoser = loserList.length > 0;
 
+  // Only a complete, all-valid round needs a single fallback recipient.
+  const bottom = hasExplicitLoser || unjudgedList.length ? [] : ordered.filter(e => e.rank === maxRank);
+  const fallback = bottom.length === 1 ? bottom[0] : bottom.find(e => e.key === c.farthest);
+  const needsDecision = bottom.length > 1 && !fallback;
+
   ordered.forEach(e => {
-    if (e.tier === 'loser') {
+    if (e === fallback || e.tier === 'loser') {
       e.outcome = 'loser';
     } else if (minRank !== null && e.rank === minRank) {
       e.outcome = 'winner';
-    } else if (!hasExplicitLoser && maxRank !== null && e.rank === maxRank && maxRank > 1) {
-      // Confirmed A2 fallback: if nobody failed/outside, farthest team becomes loser
-      e.outcome = 'loser';
     } else {
       e.outcome = 'safe';
     }
@@ -297,6 +324,7 @@ export function computeClownRanking(session, players) {
     winnerPlayers,
     loserPlayers,
     hasExplicitLoser,
+    bottom, needsDecision, fallbackId: fallback?.key ?? null,
     allRunsDone,
     allJudged,
     isTeam2Tie: false
@@ -308,7 +336,7 @@ export function clownReady(session) {
   if (!c || c.phase !== 'cocktail') return false;
   if (!['done', 'skip'].includes(c.penalty)) return false;
   const teams = session.teams || [];
-  if (!teams.length) return false;
+  if (!teams.length || computeClownRanking(session, []).needsDecision) return false;
   return c.order.every(tid => {
     const r = c.runs[tid];
     if (!r || r.status === 'pending') return false;
@@ -327,6 +355,7 @@ export function buildClownReport(session, players) {
     judgments: structuredClone(c.judgments),
     boardOrder: [...c.boardOrder],
     penalty: c.penalty,
+    fallbackTeamId: res.fallbackId,
     winnerTeamIds: res.winners.map(w => w.key),
     loserTeamIds: res.losers.map(l => l.key),
     loserPlayerIds: res.loserPlayers.map(p => p.id)
@@ -348,7 +377,7 @@ function renderPhaseBar(phase) {
         const cls = i === curIdx ? 'is-now' : (i < curIdx ? 'is-past' : '');
         return `
           <div class="g2-phase-pill ${cls}">
-            <span>${i < curIdx ? '✓' : p.icon}</span>
+            <span class="g2-phase-no">${i < curIdx ? '✓' : p.num}</span>
             <span>${p.label}</span>
           </div>
         `;
@@ -376,6 +405,11 @@ function renderLineup(session, players) {
       </div>
     </div>
 
+    <details class="g2-brief">
+      <summary>開賽前核對 · 每張貼紙先寫組別、標中心點</summary>
+      <p>蒙眼者站在起跑線後，計時開始原地轉 3 圈，不可越線。只能用持貼紙的手貼一次，不摸海報、邊界或其他貼紙，貼完不得移動。</p>
+      <p>指揮官只能口頭引導，禁止預約暗號或播放錄音。旁人可模仿或喊假指令，不得碰觸、攙扶、推擠、阻擋或引向危險區域。</p>
+    </details>
     <div class="g2-lineup-grid">
       ${c.order.map((tid, idx) => {
         const team = teamMap[tid];
@@ -492,7 +526,7 @@ function renderRunStage(session, players) {
               stroke-dasharray="${CIRCUMFERENCE}" stroke-dashoffset="${offset}" transform="rotate(-90 110 110)" />
           </svg>
           <div class="reactor-center">
-            <div id="g2ClockText" class="display-title reactor-digits" style="color:${(urgent || rem <= 0) ? '#FF453A' : '#FFFDF8'};">${fmtClock(rem)}</div>
+            <div id="g2ClockText" class="display-title reactor-digits" style="color:${(urgent || rem <= 0) ? '#FF453A' : '#FFFDF8'};">${led(fmtClock(rem))}</div>
             <div id="g2ClockSub" class="reactor-sub">${esc(statusText)}</div>
           </div>
         </div>
@@ -510,12 +544,11 @@ function renderRunStage(session, players) {
 
       <!-- Right: Spotlight Pair Card + Outcome Controls -->
       <div class="g2-spotlight-card" style="--team-c:${team?.color || '#E11D48'};">
-        <div class="g2-spot-top">
+        <div class="g2-spot-top"><span class="g2-mascot" aria-hidden="true"></span>
           <div>
             <div class="stage-kicker display-num">NOW PERFORMING · 第 ${c.activeIdx + 1} 棒</div>
             <h2 class="display-title g2-spot-team">${esc(team?.name || tid)}</h2>
           </div>
-          <canvas id="geHero3dCanvas" data-stage-three-id="02" class="g2-mini-3d" aria-hidden="true"></canvas>
         </div>
 
         <div class="g2-spot-duo">
@@ -536,17 +569,17 @@ function renderRunStage(session, players) {
 
         <div class="g2-rule-pills">
           <span>🌀 原地轉 3 圈再出發</span>
-          <span>📢 全場可干擾・禁肢體觸碰</span>
+          <span>📢 可出聲干擾・禁碰觸、阻擋與危險引導</span>
           <span>✋ 僅一次黏貼・禁摸海報</span>
         </div>
 
         ${run.status === 'pending' ? `
           <div class="g2-outcome-zone">
-            <button type="button" class="g2-stick-btn" data-g2="mark-stuck">
+            <button type="button" class="g2-stick-btn" data-g2="mark-stuck" ${isRunning ? '' : 'disabled'}>
               🔴 完成黏貼！立刻停錶
             </button>
             <div class="g2-fail-row">
-              <button type="button" class="stage-ghost-btn is-danger" data-g2="mark-timeout">⏱️ 超過 60 秒失敗</button>
+              <button type="button" class="stage-ghost-btn is-danger" data-g2="mark-timeout" ${isRunning ? '' : 'disabled'}>⏱️ 超過 60 秒失敗</button>
               <button type="button" class="stage-ghost-btn is-danger" data-g2="mark-dq">🚫 違規失格</button>
             </div>
           </div>
@@ -601,7 +634,7 @@ function renderJudgeStage(session, players) {
         <h2 class="display-title g2-title">紅鼻子落點鑑定</h2>
         <p class="stage-sub">點選每組貼紙的實際落點，系統自動依 <strong>🥇 圈內 → 🥈 壓線 → 🥉 海報內（近→遠）→ 🤡 輸家</strong> 計算名次與積分！</p>
       </div>
-      <div class="g2-bullseye-legend" aria-hidden="true">
+      <div class="g2-bullseye-legend">
         <svg viewBox="0 0 112 112" width="84" height="84">
           <rect x="6" y="6" width="100" height="100" rx="18" fill="rgba(255,255,255,0.06)" stroke="rgba(255,255,255,0.2)" stroke-width="1.5"/>
           <circle cx="56" cy="56" r="30" fill="rgba(245,208,122,0.12)" stroke="#F5D07A" stroke-width="2" stroke-dasharray="5 4"/>
@@ -609,10 +642,10 @@ function renderJudgeStage(session, players) {
           <circle cx="56" cy="56" r="3" fill="#FFFDF8"/>
         </svg>
         <div class="g2-legend-rows">
-          <span><b>🥇 圈內</b> 中心點落於虛線內</span>
-          <span><b>🥈 壓線</b> 貼紙碰觸虛線</span>
-          <span><b>🥉 海報內</b> 依距圓心由近至遠</span>
-          <span><b>🤡 輸家</b> 海報外／超時／失格</span>
+          <span><svg aria-hidden="true" viewBox="0 0 60 32" width="58" height="31"><rect x="1" y="1" width="41" height="30" rx="4" fill="#ffffff14" stroke="currentColor"/><circle cx="17" cy="16" r="10" fill="none" stroke="#ffd58f" stroke-dasharray="3 2"/><circle cx="17" cy="16" r="5" fill="#ed294d" stroke="white"/><circle cx="17" cy="16" r="1.5" fill="white"/></svg><b>🥇 圈內</b> 中心點落於虛線內</span>
+          <span><svg aria-hidden="true" viewBox="0 0 60 32" width="58" height="31"><rect x="1" y="1" width="41" height="30" rx="4" fill="#ffffff14" stroke="currentColor"/><circle cx="17" cy="16" r="10" fill="none" stroke="#ffd58f" stroke-dasharray="3 2"/><circle cx="30" cy="16" r="5" fill="#ed294d" stroke="white"/><circle cx="30" cy="16" r="1.5" fill="white"/></svg><b>🥈 壓線</b> 貼紙碰觸虛線</span>
+          <span><svg aria-hidden="true" viewBox="0 0 60 32" width="58" height="31"><rect x="1" y="1" width="41" height="30" rx="4" fill="#ffffff14" stroke="currentColor"/><circle cx="17" cy="16" r="10" fill="none" stroke="#ffd58f" stroke-dasharray="3 2"/><circle cx="36" cy="16" r="5" fill="#ed294d" stroke="white"/><circle cx="36" cy="16" r="1.5" fill="white"/></svg><b>🥉 海報內</b> 依距圓心由近至遠</span>
+          <span><svg aria-hidden="true" viewBox="0 0 60 32" width="58" height="31"><rect x="1" y="1" width="41" height="30" rx="4" fill="#ffffff14" stroke="currentColor"/><circle cx="17" cy="16" r="10" fill="none" stroke="#ffd58f" stroke-dasharray="3 2"/><circle cx="52" cy="16" r="5" fill="#ed294d" stroke="white"/><circle cx="52" cy="16" r="1.5" fill="white"/></svg><b>海報外</b> 完全在海報外即失敗</span>
         </div>
       </div>
     </div>
@@ -671,12 +704,20 @@ function renderJudgeStage(session, players) {
         <h3 class="display-title" style="margin:2px 0 6px; font-size:20px;">系統即時順位表</h3>
         <p class="stage-sub" style="margin-bottom:14px;">
           ${boardIds.length > 1
-            ? '💡 多組落於「🥉 海報內」時，請用 <strong>▲ 較近 / ▼ 較遠</strong> 排出距圓心順序！'
+            ? '💡 多組落於「🥉 海報內」時，請用 <strong>▲ 較近 / ▼ 較遠</strong> 由近至遠排序。距離相同由主持人裁決，最遠組放最後。'
             : (res.allJudged && !res.hasExplicitLoser && res.losers.length
-              ? '✨ 全組皆成功貼在海報內，由最遠的最後一名自動接受特調！'
-              : '完成全部組別判定即可進入特調儀式。')}
+              ? '全組落點有效，僅由最遠的一組接受特調。'
+              : '請完成落點判定，若末名並列，需再選出一組受罰。')}
         </p>
 
+        ${res.bottom.length > 1 ? `
+          <section class="g2-choice" aria-label="保底處罰裁決">
+            <strong>末名並列 · 請指定最遠的一組</strong>
+            <p>只決定誰接受特調，並列名次和積分不變。</p>
+            <div>${res.bottom.map(e => `
+              <button type="button" data-g2="pick-farthest" data-tid="${e.key}"
+                aria-pressed="${e.key === res.fallbackId}">${e.key === res.fallbackId ? '✓ ' : ''}${esc(e.name)}</button>`).join('')}</div>
+          </section>` : ''}
         <div class="g2-rank-list">
           ${res.entries.map(e => {
             const bIdx = e.tier === 'board' ? boardIds.indexOf(e.key) : -1;
@@ -711,7 +752,7 @@ function renderJudgeStage(session, players) {
 
     <div class="stage-cta-bar">
       <button type="button" class="stage-ghost-btn" data-g2="back-runs">← 回挑戰計時紀錄</button>
-      <button type="button" class="stage-primary-cta" data-g2="go-cocktail" ${res.allJudged ? '' : 'disabled'}>
+      <button type="button" class="stage-primary-cta" data-g2="go-cocktail" ${res.allJudged && !res.needsDecision ? '' : 'disabled'}>
         🍸 公布勝負與調酒特權 →
       </button>
     </div>
@@ -835,13 +876,13 @@ export function renderClownStage(session, players) {
 // ==================== RUNTIME & EVENT BINDING ====================
 let g2TimerInterval = null;
 let g2ShuffleInterval = null;
-let g2ReadyTimeout = null;
+let cancelG2Ready = null;
 let g2Cue30Played = false;
 
 export function stopClownRuntime() {
   if (g2TimerInterval) { clearInterval(g2TimerInterval); g2TimerInterval = null; }
   if (g2ShuffleInterval) { clearInterval(g2ShuffleInterval); g2ShuffleInterval = null; }
-  if (g2ReadyTimeout) { clearTimeout(g2ReadyTimeout); g2ReadyTimeout = null; }
+  if (cancelG2Ready) { cancelG2Ready(); cancelG2Ready = null; }
 }
 
 export function pauseClownTimer(session) {
@@ -852,6 +893,10 @@ export function pauseClownTimer(session) {
     if (run?.deadline) {
       run.remainingSec = Math.max(0, (run.deadline - Date.now()) / 1000);
       run.deadline = null;
+      if (!run.remainingSec) {
+        run.status = 'timeout';
+        run.elapsedSec = ROUND_SECONDS;
+      }
     }
   });
 }
@@ -868,13 +913,6 @@ export function bindClownStage(root, session, { players, voice, save, render, fi
   };
   syncScores();
 
-  // Render mini 3D clown nose ornament if visible in Run view
-  const cv = root.querySelector('#geHero3dCanvas');
-  if (cv) {
-    requestAnimationFrame(() => {
-      if (cv.isConnected) renderSceneToCanvas('02', cv, false);
-    });
-  }
 
   // ---- Active run timer helpers ----
   const getActiveTid = () => c.order[c.activeIdx];
@@ -890,7 +928,8 @@ export function bindClownStage(root, session, { players, voice, save, render, fi
     if (!clockEl || !ringEl || !run) return;
 
     const rem = run.deadline ? Math.max(0, (run.deadline - Date.now()) / 1000) : (run.remainingSec ?? ROUND_SECONDS);
-    clockEl.textContent = fmtClock(rem);
+    const label = fmtClock(rem);
+    if (clockEl.textContent !== label) clockEl.innerHTML = led(label);
     const ratio = Math.max(0, Math.min(1, rem / ROUND_SECONDS));
     ringEl.style.strokeDashoffset = String(CIRCUMFERENCE * (1 - ratio));
 
@@ -965,6 +1004,7 @@ export function bindClownStage(root, session, { players, voice, save, render, fi
     const run = getActiveRun();
     if (!run || !run.deadline) return;
     run.remainingSec = Math.max(0, (run.deadline - Date.now()) / 1000);
+    if (!run.remainingSec) return tickTimer();
     run.deadline = null;
     if (g2TimerInterval) { clearInterval(g2TimerInterval); g2TimerInterval = null; }
     save();
@@ -1015,7 +1055,7 @@ export function bindClownStage(root, session, { players, voice, save, render, fi
             SFX.go();
             save();
             render();
-            toast('🎲 已隨機抽出 6 組上場順序！');
+            toast('🎲 已隨機抽出 ' + c.order.length + ' 組上場順序！');
           }
         }, 95);
         return;
@@ -1078,37 +1118,12 @@ export function bindClownStage(root, session, { players, voice, save, render, fi
 
       if (act === 'ready-go') {
         const run = getActiveRun();
-        if (!run || run.status !== 'pending' || run.deadline || g2ReadyTimeout) return;
-        voice?.playFile('./assets/game02/spin-go.mp3', '轉三圈開始挑戰');
-        const overlay = root.querySelector('#g2ReadyOverlay');
-        const numEl = root.querySelector('#g2ReadyNum');
-        if (!overlay || !numEl) {
-          SFX.go();
+        if (!run || run.status !== 'pending' || run.deadline || cancelG2Ready) return;
+        cancelG2Ready = voice.countdown(root.querySelector('#g2ReadyOverlay'), () => {
+          cancelG2Ready = null;
           startRunTimer(false);
-          return;
-        }
-        overlay.classList.add('is-open');
-        const seq = ['3', '2', '1', 'GO!'];
-        let i = 0;
-        const step = () => {
-          numEl.textContent = seq[i];
-          numEl.classList.remove('pop-anim');
-          void numEl.offsetWidth;
-          numEl.classList.add('pop-anim');
-          if (i < 3) SFX.urgentTick();
-          else SFX.go();
-          i++;
-          if (i < seq.length) {
-            g2ReadyTimeout = setTimeout(step, 760);
-          } else {
-            g2ReadyTimeout = setTimeout(() => {
-              g2ReadyTimeout = null;
-              overlay.classList.remove('is-open');
-              startRunTimer(false);
-            }, 560);
-          }
-        };
-        step();
+          root.querySelector('.g2-run-grid')?.scrollIntoView({block:'nearest', behavior:'instant'});
+        }, led);
         return;
       }
 
@@ -1122,8 +1137,9 @@ export function bindClownStage(root, session, { players, voice, save, render, fi
       if (act === 'reset-run') {
         const run = getActiveRun();
         if (!run) return;
-        if (run.status !== 'pending' && !confirm('確定要清除本組紀錄並重新計時？')) return;
+        if ((run.deadline || run.remainingSec < ROUND_SECONDS || run.status !== 'pending') && !confirm('確定要清除本組紀錄並重新計時？')) return;
         stopClownRuntime();
+        c.farthest = null;
         c.runs[getActiveTid()] = { status: 'pending', elapsedSec: null, remainingSec: ROUND_SECONDS, deadline: null };
         c.judgments[getActiveTid()] = null;
         c.penalty = null;
@@ -1137,8 +1153,9 @@ export function bindClownStage(root, session, { players, voice, save, render, fi
 
       if (act === 'mark-stuck') {
         const run = getActiveRun();
-        if (!run) return;
-        const rem = run.deadline ? Math.max(0, (run.deadline - Date.now()) / 1000) : (run.remainingSec ?? ROUND_SECONDS);
+        if (!run?.deadline || run.status !== 'pending') return;
+        const rem = (run.deadline - Date.now()) / 1000;
+        if (rem <= 0) return tickTimer();
         const used = Math.max(1, Math.min(ROUND_SECONDS, Math.round(ROUND_SECONDS - rem)));
         stopClownRuntime();
         run.deadline = null;
@@ -1217,6 +1234,8 @@ export function bindClownStage(root, session, { players, voice, save, render, fi
 
       if (act === 'set-tier') {
         const tier = btn.dataset.tier;
+        if (c.judgments[tid] === tier) return;
+        c.farthest = null;
         c.judgments[tid] = tier;
         c.penalty = null;
         syncBoardOrder(session);
@@ -1233,6 +1252,7 @@ export function bindClownStage(root, session, { players, voice, save, render, fi
         const i = c.boardOrder.indexOf(tid);
         const j = act === 'board-near' ? i - 1 : i + 1;
         if (i >= 0 && j >= 0 && j < c.boardOrder.length) {
+          c.farthest = null;
           [c.boardOrder[i], c.boardOrder[j]] = [c.boardOrder[j], c.boardOrder[i]];
           syncScores();
           SFX.click();
@@ -1242,8 +1262,19 @@ export function bindClownStage(root, session, { players, voice, save, render, fi
         return;
       }
 
+      if (act === 'pick-farthest') {
+        const { bottom } = computeClownRanking(session, players);
+        if (bottom.length < 2 || !bottom.some(e => e.key === tid)) return;
+        c.farthest = tid;
+        c.penalty = null;
+        save();
+        render();
+        return;
+      }
+
       if (act === 'go-cocktail') {
         const res = computeClownRanking(session, players);
+        if (res.needsDecision) return toast('請先從末名並列組別指定一組受罰');
         if (!res.allJudged) {
           toast('尚有組別未標記貼紙落點，請完成全部判定！');
           return;

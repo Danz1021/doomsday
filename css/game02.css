@@ -466,6 +466,28 @@ body.mode-light .g2-spot-duo {
 .g2-tier-btn.is-picked.t-board { background: rgba(48, 209, 88, 0.22); color: #4ADE80; border-color: #30D158; }
 .g2-tier-btn.is-picked.t-outside { background: rgba(255, 69, 58, 0.26); color: #FF8A80; border-color: #FF453A; }
 
+.g2-brief,.g2-choice {
+  padding:14px 16px; margin:12px 0 18px; border:1px solid #efc87160;
+  border-radius:18px; background:#efc8710d; line-height:1.55;
+}
+.g2-brief summary { cursor:pointer; font-weight:700; padding:5px 0 }
+.g2-brief p,.g2-choice p {margin:6px 0;color:var(--ap-muted)}
+.g2-choice>div {display:grid; grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:8px}
+.g2-choice button {
+  min-height:46px; padding:6px; border-radius:12px; border:1px solid #efc87180;
+  cursor:pointer; font:inherit; font-weight:700; color:inherit; background:var(--ap-surface);
+}
+.g2-choice button[aria-pressed=true] {background:#f5d07a;color:#321321}
+.g2-stick-btn:disabled,.g2-fail-row button:disabled {opacity:.45;cursor:not-allowed;animation:none}
+.g2-legend-rows span {display:flex;align-items:center;gap:5px}
+.g2-legend-rows svg,.g2-legend-rows b {flex:none}
+.g2-bullseye-legend>svg {display:none}
+.g2-bullseye-legend {max-width:100%}
+@media(max-width:600px){
+  .g2-legend-rows svg {width:42px}
+  .g2-bullseye-legend {padding:8px}
+}
+
 /* Live Standings Aside */
 .g2-live-standings {
   border-radius: 26px;
@@ -648,7 +670,16 @@ body.mode-light .g2-ceremony-card { background: rgba(0, 0, 0, 0.035); }
 @media (min-width: 820px) {
   .g2-run-grid {
     grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.18fr);
-    align-items: start;
+    align-items: stretch;
+  }
+  .g2-run-grid > .reactor-card {
+    position: relative;
+    top: auto;
+    align-self: stretch;
+    justify-content: space-evenly;
+  }
+  .g2-spotlight-card > :last-child {
+    margin-top: auto;
   }
   .g2-judge-layout {
     grid-template-columns: minmax(0, 1.18fr) minmax(0, 0.95fr);
@@ -657,4 +688,190 @@ body.mode-light .g2-ceremony-card { background: rgba(0, 0, 0, 0.035); }
   .g2-ceremony-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+}
+
+/* GAME 02 / Midnight carnival */
+.g2-arcade {
+  --px-panel:#202049; --px-screen:#10122f; --px-edge:#635e9e;
+  --px-ink:#fff2d3; --px-mint:#59efd2; --px-gold:#ffd453; --px-shadow:#08091e;
+  --ap-gold:var(--px-gold); --ap-ink:var(--px-ink); --ap-muted:#c5c6ec;
+  --ap-nav-border:var(--px-edge); --ap-surface:var(--px-panel);
+  --px-clown:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 24' shape-rendering='crispEdges'><path fill='%23191839' d='M9 9h2v1H9ZM15 9h2v1H15ZM9 11h2v1H9ZM15 11h2v1H15ZM9 12h2v1H9ZM15 12h2v1H15ZM8 16h2v1H8ZM16 16h2v1H16ZM9 17h8v1H9ZM12 20h2v1H12Z'/><path fill='%23fff3d7' d='M12 3h2v1H12ZM12 4h2v1H12ZM10 5h2v1H10ZM14 5h2v1H14ZM9 7h8v1H9ZM8 8h10v1H8ZM7 9h2v1H7ZM11 9h4v1H11ZM17 9h2v1H17ZM6 10h3v1H6ZM11 10h4v1H11ZM17 10h3v1H17ZM5 11h4v1H5ZM11 11h4v1H11ZM17 11h4v1H17ZM4 12h5v1H4ZM11 12h1v1H11ZM14 12h1v1H14ZM17 12h5v1H17ZM4 13h7v1H4ZM15 13h7v1H15ZM4 14h3v1H4ZM9 14h2v1H9ZM15 14h2v1H15ZM19 14h3v1H19ZM5 15h7v1H5ZM14 15h7v1H14ZM5 16h3v1H5ZM10 16h6v1H10ZM18 16h3v1H18ZM6 17h3v1H6ZM17 17h3v1H17ZM7 18h12v1H7Z'/><path fill='%23f33757' d='M4 7h3v1H4ZM19 7h3v1H19ZM2 8h2v1H2ZM6 8h2v1H6ZM18 8h2v1H18ZM22 8h2v1H22ZM1 9h1v1H1ZM5 9h2v1H5ZM19 9h2v1H19ZM23 9h1v1H23ZM1 10h1v1H1ZM3 10h3v1H3ZM20 10h4v1H20ZM2 11h3v1H2ZM21 11h2v1H21ZM1 12h3v1H1ZM12 12h2v1H12ZM22 12h2v1H22ZM1 13h3v1H1ZM11 13h1v1H11ZM14 13h1v1H14ZM22 13h2v1H22ZM2 14h2v1H2ZM11 14h4v1H11ZM22 14h2v1H22ZM3 15h2v1H3ZM12 15h2v1H12ZM21 15h2v1H21ZM11 21h4v1H11ZM12 22h2v1H12Z'/><path fill='%23ff9b84' d='M4 8h2v1H4ZM20 8h2v1H20ZM2 9h3v1H2ZM21 9h2v1H21ZM2 10h1v1H2ZM12 13h2v1H12ZM7 14h2v1H7ZM17 14h2v1H17Z'/><path fill='%23ffd24a' d='M12 0h2v1H12ZM11 1h4v1H11ZM9 6h8v1H9ZM7 20h2v1H7ZM17 20h2v1H17ZM7 21h4v1H7ZM15 21h4v1H15ZM7 22h2v1H7ZM17 22h2v1H17Z'/><path fill='%2339c9d1' d='M12 2h2v1H12ZM11 3h1v1H11ZM14 3h1v1H14ZM10 4h2v1H10ZM14 4h2v1H14ZM12 5h2v1H12ZM9 10h2v1H9ZM15 10h2v1H15Z'/><path fill='%23d1967e' d='M9 19h8v1H9Z'/></svg>");
+  color:var(--px-ink);
+  background:
+    radial-gradient(#8887de2b 1px,transparent 1.5px) 0 0/16px 16px,
+    linear-gradient(#141537,#10112b);
+  box-shadow:0 0 0 100vmax #10112b;
+  clip-path:inset(0 -100vmax -100vmax);
+}
+.g2-arcade .quest-stage-body {padding-inline:5px}
+.g2-arcade :is(.quest-track,.back-pill,.quest-node,.g2-phase-pill,.stage-cta-bar,button,
+  .stage-code-pill,.stage-cat-pill,.stage-meta-pill,.broadcast-dock,.mission-num,
+  .arena-player-pill,.g2-role-box,.g2-role-tag,.g2-spot-role,.g2-rule-pills span,.g2-rank-row,
+  .g2-ceremony-team-box,.g2-out-pill,.g2-order-badge,.g2-mini-tag,.g2-safe-team-pill,
+  .g2-brief,.g2-choice,.g2-spot-duo,.g2-recorded-box,.g2-bullseye-legend) {
+  border-radius:2px;
+}
+.g2-arcade :is(.quest-track,.stage-cta-bar,.back-pill,.stage-ghost-btn,.quest-node:not(.is-current),.g2-phase-pill) {
+  background:var(--px-screen);color:var(--px-ink);border-color:var(--px-edge);
+}
+.g2-arcade :is(.stage-cta-bar,.quest-track) {border:2px solid var(--px-edge);box-shadow:0 4px var(--px-shadow)}
+.g2-arcade :is(.quest-node.is-done,.g2-phase-pill.is-past) {color:var(--px-mint)}
+.g2-arcade :is(.quest-node.is-current,.g2-phase-pill.is-now,.broadcast-play-btn,.g2-stick-btn,.ready-go-btn) {
+  color:#fff8df; background:#ce244c; border:2px solid #ff7381;
+  box-shadow:inset 0 -4px #84183c,0 3px var(--px-shadow);text-shadow:1px 2px #7d1835;
+}
+.g2-arcade :is(.stage-primary-cta,.stage-commit-cta,.g2-order-badge,.g2-nudge-btn:not(:disabled),.g2-swap-role-btn) {
+  background:var(--px-gold);color:#221b3f;border:2px solid #fff09e;
+  box-shadow:inset 0 -4px #d68a2b,0 3px var(--px-shadow);text-shadow:none;
+}
+.g2-arcade :is(.stage-ghost-btn,.g2-tier-btn,.g2-choice button,.g2-turn-chip) {
+  border-width:2px;box-shadow:0 3px var(--px-shadow);
+}
+.g2-arcade button:not(:disabled):active {transform:translateY(2px);box-shadow:none}
+.g2-arcade button:focus-visible {outline:3px solid var(--px-mint);outline-offset:3px}
+.g2-arcade :is(.stage-banner,.mission-card,.arena-team-card,.fate-altar,.podium-stage,.point-ticket,
+  .g2-hero-strip,.g2-pair-card,.reactor-card,.g2-spotlight-card,.g2-judge-card,.g2-live-standings,
+  .g2-ceremony-card,.g2-safe-strip,.g2-ceremony-wrap) {
+  border-radius:3px; border:2px solid var(--px-edge);
+  background:var(--px-panel);color:var(--px-ink);
+  box-shadow:inset 0 3px #ffffff0e,0 4px var(--px-shadow),3px 0 var(--px-shadow),-3px 0 var(--px-shadow);
+}
+.g2-arcade :is(.stage-banner,.g2-hero-strip,.g2-ceremony-wrap) {
+  background:repeating-linear-gradient(90deg,#ff4969 0 16px,#ffe7bb 16px 32px) top/100% 7px no-repeat,
+    radial-gradient(#ffffff17 1px,transparent 1.5px) 0 0/12px 12px,
+    linear-gradient(110deg,#272651,#34235e) !important;
+  border-color:#a98add;
+}
+.g2-arcade .stage-banner-scrim {display:none}
+.g2-arcade .stage-banner-3d {opacity:0}
+.g2-arcade .stage-banner::after,.g2-arcade .g2-mascot {
+  content:"";background:var(--px-clown) center/contain no-repeat;
+  image-rendering:pixelated;filter:drop-shadow(0 4px #0a0929);
+  pointer-events:none;animation:g2-bob 1.6s steps(3) infinite alternate;
+}
+.g2-arcade .stage-banner::after {position:absolute;right:8%;width:24%;height:78%;top:11%}
+.g2-arcade .g2-mascot {width:76px;height:66px;order:1;flex:none}
+@keyframes g2-bob {to{transform:translateY(-5px)}}
+.g2-arcade :is(.stage-banner-title,.g2-spot-team,.g2-title,.g2-ceremony-title) {
+  color:var(--px-gold);text-shadow:0 3px #b43a50,3px 5px #100e2f;
+  letter-spacing:.035em;-webkit-text-fill-color:currentColor;
+}
+.g2-arcade :is(.stage-kicker,.g2-phase-no,.g2-turn-num,.g2-order-badge,.g2-rank-pts,.g2-rank-num,.mission-num) {
+  font-family:Consolas,"Courier New",monospace;font-weight:900;
+}
+.g2-arcade .stage-kicker {color:var(--px-mint);letter-spacing:.1em}
+.g2-arcade .g2-phase-no {color:var(--px-gold)}
+.g2-arcade .g2-phase-pill {border-width:2px}
+.g2-arcade .g2-phase-pill.is-now {background:#b72550}
+.g2-arcade .g2-turn-chip {background:#1e2047;padding:8px 10px}
+.g2-arcade .g2-turn-chip.is-active {background:#473056;border-color:var(--px-gold)}
+.g2-arcade .g2-turn-chip.is-active .g2-turn-num::before {content:"▶ ";color:var(--px-gold)}
+.g2-arcade .g2-turn-chip.is-ok:not(.is-active),.g2-arcade .g2-judge-card.is-judged {border-color:#45cfaf}
+.g2-arcade .g2-turn-chip.is-bad:not(.is-active),.g2-arcade .g2-judge-card.is-locked-loser {border-color:#ff556d}
+.g2-arcade .reactor-card {
+  background:repeating-linear-gradient(#0000 0 3px,#0002 3px 4px),radial-gradient(#1c354b,#10142e 75%);
+  border-color:#469caa;min-width:0;
+}
+.g2-arcade .reactor-card.is-urgent {border-color:#ff4565}
+.g2-arcade .g2-spotlight-card {border-color:#d06188}
+.g2-arcade .g2-spot-duo {background:#121330;border:2px solid #514c87}
+.g2-arcade .ge-avatar,.g2-arcade .ge-avatar img {border-radius:1px}
+.g2-arcade .ge-avatar {outline:2px solid var(--px-gold);outline-offset:1px;margin:3px}
+.g2-arcade .g2-spot-member:last-child .ge-avatar {outline-color:var(--px-mint)}
+.g2-arcade .g2-spot-name {color:var(--px-ink)}
+.g2-arcade .g2-rule-pills span {background:#141634;color:#deddf7}
+.g2-arcade .g2-ceremony-card.is-win {border-color:var(--px-gold)}
+.g2-arcade .g2-ceremony-card.is-lose {border-color:#ff5374}
+.g2-arcade .g2-brief,.g2-arcade .g2-choice {background:#392846;color:var(--px-gold)}
+.g2-arcade .g2-tier-btn.is-picked {outline:1px solid currentColor}
+.g2-readout {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.g2-led {display:block;width:100%;height:auto;shape-rendering:crispEdges;filter:drop-shadow(0 3px #050921)}
+.g2-arcade #g2ClockText {width:clamp(104px,17vw,170px);max-width:82%;margin:5px auto}
+.g2-start.ge-ready-overlay {background:repeating-linear-gradient(#12132af7 0 4px,#161632fa 4px 6px)}
+.g2-start .ge-ready-num {width:min(55vw,60vh,420px)}
+.g2-start .g2-led {height:32vh;filter:drop-shadow(0 7px #d8475a)}
+.g2-start .ge-ready-num.pop-anim {animation:g2-pop .22s steps(4)}
+@keyframes g2-pop {from{transform:scale(.7)}to{transform:scale(1)}}
+@media(max-width:819px) {
+  .g2-arcade .g2-phase-bar,.g2-arcade .g2-turn-rail {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+  .g2-arcade .g2-phase-bar {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .g2-arcade .g2-phase-pill {justify-content:center;padding:5px 3px}
+  .g2-arcade .g2-turn-chip {padding:5px 7px;gap:1px}
+  .g2-arcade .g2-turn-num {display:none}
+  .g2-arcade .g2-turn-chip.is-active .g2-turn-name::before {content:"▶ ";color:var(--px-gold)}
+  .g2-arcade .g2-mascot {height:52px;width:56px}
+  .g2-arcade .g2-spotlight-card {padding:12px;gap:10px}
+  .g2-arcade .stage-banner::after {right:5%;top:8%;width:20%;height:35%}
+  .g2-arcade .g2-spot-duo {padding:10px 5px;gap:4px}
+  .g2-arcade .g2-spot-role {padding:3px 4px}
+}
+.mode-eco .g2-arcade .g2-mascot,.mode-eco .g2-arcade .stage-banner::after {animation:none}
+@media(prefers-reduced-motion:reduce) {
+ .g2-arcade .g2-mascot,.g2-arcade .stage-banner::after,.g2-start .ge-ready-num.pop-anim {animation:none}
+}
+
+.g2-arcade .token-avatar-ring,.g2-arcade .token-role-tag {border-radius:2px}
+.g2-arcade .token-avatar-ring .ge-avatar {margin:0;outline:none}
+.g2-arcade button:disabled {opacity:.52;cursor:not-allowed}
+.g2-arcade :is(.stage-primary-cta,.g2-stick-btn,.ready-go-btn):disabled {
+  background:#333455;color:#b4b5d7;border-color:#555680;text-shadow:none;
+  box-shadow:inset 0 -3px #1d1c3e;opacity:1;
+}
+.g2-arcade .g2-spot-duo {background-color:#141334}
+.g2-arcade .reactor-sub {color:#d8d9ff}
+.g2-arcade .g2-run-grid {scroll-margin-top:68px}
+@media (max-height:850px) and (min-width:820px) {
+  .g2-arcade .g2-root {gap:10px}
+  .g2-arcade .g2-turn-chip {display:grid;grid-template-columns:1fr auto;align-items:center;padding:9px 7px}
+  .g2-arcade .g2-turn-num {display:none}
+  .g2-arcade .g2-turn-chip.is-active .g2-turn-name::before {content:"▶ ";color:var(--px-gold)}
+  .g2-arcade .g2-spotlight-card {gap:9px;padding:10px 14px}
+  .g2-arcade .g2-spot-duo {padding:7px 12px}
+  .g2-arcade .g2-spot-member {gap:4px}
+  .g2-arcade .g2-spot-team {font-size:26px}
+  .g2-arcade .g2-mascot {height:50px;width:56px}
+  .g2-arcade .g2-rule-pills {gap:4px}
+  .g2-arcade .g2-rule-pills span {padding:3px 6px}
+  .g2-arcade .g2-stick-btn {padding:11px}
+  .g2-arcade .g2-recorded-box {gap:5px;padding:8px}
+  .g2-arcade .reactor-main-btns {gap:6px}
+  .g2-arcade .reactor-main-btns button {padding-inline:8px;font-size:13px}
+  .g2-arcade .reactor-card {padding:10px;gap:8px}
+}
+@media(max-height:540px) and (orientation:landscape) {
+  .g2-arcade .g2-run-grid {grid-template-columns:minmax(0,4fr) minmax(0,5fr);gap:10px;scroll-margin-top:48px}
+  .g2-arcade .g2-run-grid .reactor-card {position:relative;top:auto;align-self:stretch;justify-content:center}
+  .g2-arcade .g2-spotlight-card {padding:7px;gap:6px}
+  .g2-arcade .g2-spot-team {font-size:18px}
+  .g2-arcade .g2-mascot {height:32px;width:38px}
+  .g2-arcade .g2-spot-top .stage-kicker {font-size:9px}
+  .g2-arcade .g2-spot-member {display:grid;grid-template-columns:auto 1fr;gap:3px}
+  .g2-arcade .g2-spot-member .ge-avatar {grid-row:1/3;width:40px!important;height:40px!important}
+  .g2-arcade .g2-spot-role {padding:1px;font-size:10px}
+  .g2-arcade .g2-spot-name {font-size:13px}
+  .g2-arcade .g2-spot-duo {padding:4px;gap:4px}
+  .g2-arcade .g2-outcome-zone,.g2-arcade .g2-rule-pills {gap:4px}
+  .g2-arcade .g2-rule-pills span {font-size:10px;padding:1px 2px}
+  .g2-arcade .g2-outcome-zone button {padding:5px;font-size:12px;min-height:35px}
+  .g2-arcade .reactor-center {flex-direction:column;gap:4px}
+  .g2-arcade .reactor-dial {height:75px}
+  .g2-arcade .reactor-main-btns button {padding-inline:5px!important;font-size:12px}
+}
+@media(max-width:819px) and (orientation:portrait) {
+  .g2-arcade .g2-spot-member .ge-avatar {width:60px!important;height:60px!important}
+  .g2-arcade .g2-rule-pills {gap:4px}
+  .g2-arcade .g2-rule-pills span {padding:2px 3px}
+  .g2-arcade .g2-spotlight-card {gap:7px}
+  .g2-arcade .g2-spot-team {font-size:22px}
+  .g2-arcade .g2-spot-duo {padding:7px 4px}
+  .g2-arcade .g2-fail-row button {padding:8px 3px;font-size:12px}
+  .g2-arcade .reactor-dial {height:44px}
+  .g2-arcade .reactor-main-btns .ready-go-btn {flex-basis:100%}
+}
+@media(min-width:768px) and (max-width:819px) and (orientation:portrait) {
+  .g2-arcade .reactor-svg {display:none}
+  .g2-arcade .reactor-center {flex-direction:row;gap:10px}
+  .g2-arcade .reactor-dial {width:100%}
+  .g2-arcade .reactor-main-btns .ready-go-btn {flex-basis:auto}
 }

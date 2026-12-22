@@ -127,7 +127,80 @@ export function createVoiceController({ onDuckBgm, onStatusChange, showToast }) 
     onStatusChange?.({ ...state });
   }
 
+  // The bundled cue has a spoken lead-in and uneven gaps. Play only the
+  // four words, with each visual change and its word sharing one callback.
+  let countdownAudio;
+  let cancelCountdown = null;
+  function countdown(overlay, onGo, formatDigit) {
+    stop();
+    const ctx = getAudioCtx();
+    const words = [[1.57, .55], [2.22, .38], [2.69, .39], [3.12, .64]];
+    const panel = overlay.cloneNode(true);
+    const digit = panel.querySelector('.ge-ready-num');
+    panel.removeAttribute('id');
+    digit.removeAttribute('id');
+    digit.textContent = '…';
+    panel.classList.add('is-open');
+    if (formatDigit) panel.classList.add('g2-start');
+    panel.style.zIndex = '9999';
+    document.body.append(panel);
+    onDuckBgm?.(true);
+    let timer, source, limit;
+    function cancel() {
+      clearTimeout(timer);
+      clearTimeout(limit);
+      source?.stop();
+      panel.remove();
+      cancelCountdown = null;
+      onDuckBgm?.(false);
+    }
+    cancelCountdown = cancel;
+
+    function begin(buffer) {
+      if (cancelCountdown !== cancel) return;
+      clearTimeout(limit);
+      const origin = performance.now();
+      function beat(i) {
+        if (cancelCountdown !== cancel) return;
+        if (!overlay.isConnected) return cancel();
+        const label = ['3', '2', '1', 'GO!'][i];
+        if (formatDigit) digit.innerHTML = formatDigit(label);
+        else digit.textContent = label;
+        digit.classList.remove('pop-anim');
+        void digit.offsetWidth;
+        digit.classList.add('pop-anim');
+        if (buffer && ctx.state === 'running') {
+          source = ctx.createBufferSource();
+          source.buffer = buffer;
+          source.connect(ctx.destination);
+          source.start(0, ...words[i]);
+        } else if (i === 3) SFX.go();
+        else SFX.urgentTick();
+        if (i === 3) {
+          timer = setTimeout(cancel, 700);
+          onGo();
+        } else {
+          const next = origin + (i + 1) * 1000;
+          timer = setTimeout(() => beat(i + 1), Math.max(850, next - performance.now()));
+        }
+      }
+      beat(0);
+    }
+    if (ctx) {
+      countdownAudio ??= fetch('./assets/audio/voice/cue-ready-go.mp3')
+        .then(r => r.arrayBuffer())
+        .then(bytes => ctx.decodeAudioData(bytes))
+        .catch(() => { countdownAudio = null; return null; });
+    }
+    // Keep the game playable when audio is unavailable. Late audio must
+    // never interrupt a countdown that already started with tones.
+    const timeout = new Promise(resolve => { limit = setTimeout(() => resolve(null), 1800); });
+    Promise.race([countdownAudio, timeout]).then(begin);
+    return cancel;
+  }
+
   function stop() {
+    cancelCountdown?.();
     voiceAudio.pause();
     voiceAudio.currentTime = 0;
     state = { playing: false, paused: false, currentSrc: state.currentSrc, label: '' };
@@ -193,6 +266,7 @@ export function createVoiceController({ onDuckBgm, onStatusChange, showToast }) 
   });
 
   return {
+    countdown,
     playFile,
     togglePause,
     replay,

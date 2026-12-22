@@ -79,12 +79,12 @@ export function createGameEngine({
   let timerInterval = null;
   let timerRunning = false;
   let cue30Played = false;
-  let readyGoTimeout = null;
+  let cancelReadyGo = null;
 
   function stopAllRuntime() {
     if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
     if (drawAnimTimer) { clearInterval(drawAnimTimer); drawAnimTimer = null; }
-    if (readyGoTimeout) { clearTimeout(readyGoTimeout); readyGoTimeout = null; }
+    if (cancelReadyGo) { cancelReadyGo(); cancelReadyGo = null; }
     stopClownRuntime();
     timerRunning = false;
     isShuffling = false;
@@ -347,7 +347,7 @@ export function createGameEngine({
 
   function finishSearch() {
     if (session.investigation) return goToStep(5);
-    if (readyGoTimeout || (!session.timeUpReached && !confirm('提前結束尋寶並集合？進入鑑定後將停止計時。'))) return;
+    if (cancelReadyGo || (!session.timeUpReached && !confirm('提前結束尋寶並集合？進入鑑定後將停止計時。'))) return;
     if (timerRunning) pauseTimer();
     beginCase(session);
     voiceCtrl.playFile('./assets/case01/gather.mp3','集合通知');
@@ -359,13 +359,16 @@ export function createGameEngine({
   function rosterError(checkTeams) {
     const ids = getActivePlayIds();
     const guests = getParasiteIds();
-    const count = currentGame.teamCount;
+    const count = isClown() ? ids.length / 2 : currentGame.teamCount;
     if (new Set(ids).size !== ids.length || ids.length < 2) return '至少需要兩位不同的參賽者';
     if ([...ids, ...guests].some(id => playerById(id).status === 'absent')) return '請先將未出席者改為休息';
     if (guests.some(id => !ids.includes(session.parasiteHosts[id]))) return '請先替每位寄生者選好一位宿主！';
     if (checkTeams && guests.length && !session.parasiteLocked) return '請先鎖定寄生關係';
     if (currentGame.mode === 'solo') return '';
     const size = currentGame.mode === 'pairs' ? 2 : currentGame.teamSize;
+    if (isClown() && (!Number.isInteger(count) || count < 2 || count > 6)) {
+      return '紅鼻子小丑需 4 至 12 位雙數出戰者，請調整休息或寄生人選';
+    }
     if (ids.length !== count * size) return '需要 ' + count + ' 組 × ' + size + ' 人，目前出戰 ' + ids.length + ' 人';
     if (checkTeams) {
       const members = session.teams.flatMap(t => t.memberIds);
@@ -392,7 +395,7 @@ export function createGameEngine({
   }
 
   function goToStep(nextStep) {
-    if (nextStep === session.step || committing || isShuffling || readyGoTimeout) return;
+    if (nextStep === session.step || committing || isShuffling || cancelReadyGo) return;
     if (nextStep > session.step + 1) return showToast('請先完成目前階段，再依序前進');
     if (nextStep > session.step && nextStep >= 3) {
       const error = rosterError(nextStep >= 4);
@@ -431,7 +434,7 @@ export function createGameEngine({
     if (isClown() && nextStep === 4 && session.step === 5 && session.clown) {
       session.clown.penalty = null;
     }
-    if (nextStep === 3) session.teamCount = currentGame.teamCount || 0;
+    if (nextStep === 3) session.teamCount = isClown() ? getActivePlayIds().length / 2 : currentGame.teamCount || 0;
     session.reviewed = nextStep === 5;
     if (nextStep >= 3) {
       ensureTeamsInitialized(false);
@@ -514,37 +517,11 @@ export function createGameEngine({
   }
 
   function triggerReadyGo() {
-    if (timerRunning || readyGoTimeout) return;
-    voiceCtrl?.playFile('./assets/audio/voice/cue-ready-go.mp3', '3-2-1 GO 開場');
-    const overlay = document.getElementById('geReadyOverlay');
-    const numEl = document.getElementById('geReadyNum');
-    if (!overlay || !numEl) {
-      SFX.go();
+    if (timerRunning || cancelReadyGo) return;
+    cancelReadyGo = voiceCtrl.countdown(document.getElementById('geReadyOverlay'), () => {
+      cancelReadyGo = null;
       startTimer();
-      return;
-    }
-    overlay.classList.add('is-open');
-    const seq = ['3', '2', '1', 'GO!'];
-    let idx = 0;
-    const step = () => {
-      numEl.textContent = seq[idx];
-      numEl.classList.remove('pop-anim');
-      void numEl.offsetWidth;
-      numEl.classList.add('pop-anim');
-      if (idx < 3) SFX.urgentTick();
-      else SFX.go();
-      idx++;
-      if (idx < seq.length) {
-        readyGoTimeout = setTimeout(step, 820);
-      } else {
-        readyGoTimeout = setTimeout(() => {
-          readyGoTimeout = null;
-          overlay.classList.remove('is-open');
-          startTimer();
-        }, 640);
-      }
-    };
-    step();
+    });
   }
 
   function renderTimerDigitsOnly() {
@@ -842,7 +819,7 @@ export function createGameEngine({
         </div>
 
         <div class="stage-quick-actions">
-          <span class="stage-sub">${currentGame.teamCount} 組對戰</span>
+          <span class="stage-sub">${isClown() ? session.teamCount : currentGame.teamCount} 組對戰</span>
           <button id="geBtnShuffle" type="button" class="stage-primary-cta ${isShuffling ? 'is-spinning' : ''}" style="padding:10px 22px;">
             🎲 隨機抽籤分組
           </button>
@@ -1111,6 +1088,7 @@ export function createGameEngine({
     } else if (session.step === 4) bodyHtml = renderStep4TimerAndScore();
     else bodyHtml = renderStep5Settlement();
 
+    rootEl.classList.toggle('g2-arcade', isClown());
     rootEl.innerHTML = `
       <div class="quest-topbar">
         <button id="geBackLobby" type="button" class="back-pill">

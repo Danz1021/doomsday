@@ -4,9 +4,10 @@
 
 ## GAME 02 維護
 
-- js/game02.js 管理第四步的上場抽籤、60 秒輪番挑戰、三順位裁決與特調賞罰儀式，樣式見 css/game02.css，5 段曉臻提示音位於 assets/game02/。
-- session.clown 儲存 phase（lineup/run/judge/cocktail）、order、roles（blindId/guideId）、runs（status/elapsedSec/remainingSec/deadline）、judgments（inside/touch/board/outside）、boardOrder 與 penalty。
-- js/game-engine.js 在第五步由 computeClownRanking 直接計算名次與 rank6 積分（輸家統一並列最末名 +3；若無人出界／超時／失格，則最遠墊底組自動受罰），js/app.js 將 clownReport 與積分一併原子保存。
+- js/game-engine.js 依實際出戰人數分成 2 至 6 組，僅在第二關套用 g2-arcade。像素介面與雙欄等高樣式在 css/game02.css。
+- js/sfx-voice.js 的 countdown 從 assets/audio/voice/cue-ready-go.mp3 分段播放數字，同拍更新畫面，GO 觸發計時。若更換音檔，須重測分段位置與開局時間。音檔載入失敗時使用提示音。
+- js/game02.js 以 session.clown 保存上場順序、角色、倒數截止時間、落點與海報內排序。改判或重測會清除 farthest。末名並列時須先選出一組，調酒權與受罰者不重疊，積分不變。
+- computeClownRanking 計算名次和積分。js/app.js 同步寫入個人成績與 clownReport，fallbackTeamId 記錄保底受罰組。驗收時測試未開跑、暫停、超時瞬間、全體並列與重載後改判。
 
 ## GAME 01 維護
 
