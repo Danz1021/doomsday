@@ -637,6 +637,7 @@ async function boot() {
   const gameEngine = createGameEngine({
     getState: () => state,
     voiceCtrl,
+    music: audioCtrl,
     onSaveSession: async (gameId, sessionData) => {
       state.gameState.sessions = state.gameState.sessions || {};
       state.gameState.sessions[gameId] = sessionData;
@@ -663,6 +664,7 @@ async function boot() {
         playerResults: settlement.playerResults,
         ...(settlement.caseReport ? {caseReport:settlement.caseReport} : {}),
         ...(settlement.clownReport ? {clownReport:settlement.clownReport} : {}),
+        ...(settlement.snowReport ? {snowReport:settlement.snowReport} : {}),
         ...(settlement.memoryReport ? {memoryReport:settlement.memoryReport} : {}),
         ...(settlement.puzzleReport ? {puzzleReport:settlement.puzzleReport} : {})
       };

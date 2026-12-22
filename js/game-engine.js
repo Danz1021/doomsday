@@ -1,3 +1,5 @@
+import {bindSnow, snowView, pauseSnow, stopSnow} from './game05.js';
+import {snowReady, snowReport} from './snow-score.js';
 import {initMemory, bindMemory, memoryView, memoryReport, memoryReady, winner as memoryWinner, stopMemory, pauseMemory} from './game04.js';
 import { beginCase, caseReady, bindCase, renderCase, searchBoard, penaltyRecord, tally } from './case01.js';
 import {
@@ -73,6 +75,7 @@ function getPointsForRank(scoringType, rank, isTie) {
 export function createGameEngine({
   getState,
   voiceCtrl,
+  music,
   onSaveSession,
   onCommitResult,
   onExitToLobby,
@@ -93,6 +96,7 @@ export function createGameEngine({
   let cancelReadyGo = null;
 
   function stopAllRuntime() {
+    if (isSnow()) stopSnow();
     if (isMemory()) stopMemory();
     if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
     if (drawAnimTimer) { clearInterval(drawAnimTimer); drawAnimTimer = null; }
@@ -179,6 +183,10 @@ export function createGameEngine({
       session.deadline = null;
       if (session.step === 4) initMemory(session);
       if (session.step === 5 && !memoryReady(session)) session.reviewed = false;
+    }
+    if (isSnow()) {
+      session.deadline = null;
+      if (session.step === 5 && !snowReady(session)) session.reviewed = false;
     }
     const resume = session.step === 4 && session.deadline;
     if (resume) {
@@ -378,6 +386,7 @@ export function createGameEngine({
 
   const isCase = () => currentGame.id === '01';
   const isClown = () => currentGame.id === '02';
+  const isSnow = () => currentGame?.id === '05';
   const isMemory = () => currentGame?.id === '04';
   const isPuzzle = () => currentGame.id === '03';
 
@@ -400,6 +409,7 @@ export function createGameEngine({
     if ([...ids, ...guests].some(id => playerById(id).status === 'absent')) return '請先將未出席者改為休息';
     if (guests.some(id => !ids.includes(session.parasiteHosts[id]))) return '請先替每位寄生者選好一位宿主！';
     if (checkTeams && guests.length && !session.parasiteLocked) return '請先鎖定寄生關係';
+    if (isSnow() && ids.length < 3) return '雪人挑戰至少需要 3 位參賽者';
     if (currentGame.mode === 'solo') return '';
     const size = currentGame.mode === 'pairs' ? 2 : currentGame.teamSize;
     if (isClown() && (!Number.isInteger(count) || count < 2 || count > 6)) {
@@ -441,7 +451,8 @@ export function createGameEngine({
         if (isClown() && !clownReady(session)) return showToast('請先完成全部組別挑戰、三順位裁決與特調儀式');
         if (isPuzzle() && !puzzleReady(session)) return showToast('請先完成三階段賽程與調酒儀式');
         if (isMemory() && !memoryReady(session)) return showToast('請完成回憶揭曉及處罰流程');
-        if (!isMemory() && !isCase() && !isClown() && !isPuzzle() && !reviewScores()) return;
+        if (isSnow() && !snowReady(session)) return showToast('請先完成揭曉、批改及調酒配對');
+        if (!isSnow() && !isMemory() && !isCase() && !isClown() && !isPuzzle() && !reviewScores()) return;
       }
       if (nextStep === 3 && getParasiteIds().length && !session.parasiteLocked) {
         session.parasiteLocked = true;
@@ -452,6 +463,7 @@ export function createGameEngine({
     if (isClown() && session.step === 5 && !session.clown && nextStep === 4) nextStep = 3;
     if (isPuzzle() && session.step === 5 && !session.puzzle && nextStep === 4) nextStep = 3;
     if (isMemory() && session.step === 5 && !session.memory && nextStep === 4) nextStep = 3;
+    if (isSnow() && session.step === 5 && !session.snow && nextStep === 4) nextStep = 3;
     const reset = session.step >= 4 && nextStep < 4;
     if (reset && !confirm('返回調整陣容會清除本次計時及分數，已入帳成績保留。確定繼續？')) return;
     voiceCtrl?.stop();
@@ -466,6 +478,11 @@ export function createGameEngine({
         initMemory(session);
         session.memory.penalty = null;
       }
+    }
+    if (isSnow()) {
+      stopSnow();
+      if (reset) delete session.snow;
+      if (nextStep === 4 && session.snow) session.snow.penalty = null;
     }
     if (reset) {
       delete session.investigation;
@@ -1142,6 +1159,8 @@ export function createGameEngine({
       bodyHtml = renderCase(session, getState().players);
     } else if (session.step === 4 && isClown()) {
       bodyHtml = renderClownStage(session, getState().players);
+    } else if (session.step === 4 && isSnow()) {
+      bodyHtml = snowView();
     } else if (session.step === 4 && isMemory()) {
       bodyHtml = memoryView();
     } else if (session.step === 4 && isPuzzle()) {
@@ -1231,12 +1250,17 @@ export function createGameEngine({
       rootEl.querySelector('[data-jump-step="4"] .quest-label').textContent = '回憶排序';
       if (session.step === 5) rootEl.querySelector('#gePrevStep').textContent = session.memory ? '← 返回核對' : '重新分隊';
     }
+    if (isSnow()) {
+      rootEl.querySelector('[data-jump-step="4"] .quest-label').textContent = '雪夜偵查';
+      if (session.step === 5) rootEl.querySelector('#gePrevStep').textContent = session.snow ? '← 返回調酒配對' : '重新確認名單';
+    }
     // Global nav bindings
     document.getElementById('geBackLobby')?.addEventListener('click', () => {
       if (committing || isShuffling) return;
       if (timerRunning) pauseTimer();
       if (isClown()) pauseClownTimer(session);
       if (isPuzzle()) pausePuzzleStopwatch(session);
+      if (isSnow()) pauseSnow(session);
       if (isMemory()) pauseMemory(session);
       stopAllRuntime();
       persist();
@@ -1255,6 +1279,11 @@ export function createGameEngine({
 
     if (isMemory() && [1,4].includes(session.step)) {
       bindMemory(rootEl,session,{players:getState().players,voice:voiceCtrl,save:persist,finish:()=>goToStep(5),toast:showToast});
+      if (session.step === 4) return;
+    }
+    if (isSnow() && [1,4].includes(session.step)) {
+      bindSnow(rootEl,session,{players:getState().players,voice:voiceCtrl,music,save:persist,finish:()=>goToStep(5),toast:showToast})
+        .catch(()=>showToast('雪人載入失敗，請檢查相片與裝置儲存空間'));
       if (session.step === 4) return;
     }
     // Step 1 bindings
@@ -1549,6 +1578,13 @@ export function createGameEngine({
         if (overwrite && !confirm('本關已入帳，將覆寫成績與個人積分。確定更新？')) return;
         committing = true;
         const settlement = computeSettlement();
+        if (isSnow()) {
+          if (!snowReady(session)) {
+            committing = false;
+            return showToast('請先完成調酒配對');
+          }
+          settlement.snowReport = snowReport(session);
+        }
         if (isMemory()) {
           if (!memoryReady(session)) {
             committing = false;

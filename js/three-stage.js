@@ -667,3 +667,43 @@ export async function flipPortrait(file) {
     [shape,...textures,...materials].forEach(resource=>resource.dispose());
   }
 }
+
+// Bake one front-facing figure for the quiz grid and the identical printed cards.
+let snowSprite;
+export function snowFigure(){
+  if(snowSprite)return snowSprite;
+  const scene=new THREE.Scene(),cam=new THREE.OrthographicCamera(-2,2,2,-2,.1,20);
+  cam.position.z=8;
+  scene.environment=studioEnvMap;
+  const light=new THREE.DirectionalLight(0xe9faff,3);
+  light.position.set(-3,6,5);
+  scene.add(light,new THREE.HemisphereLight(0xdaf8ff,0x6652dc,1.4));
+  const snow=0xf7ffff,ink=0x172449,blue=0x4055bd,gold=0xffa62b;
+  function part(color,x,y,z,w,h,d,angle=0){
+    const mesh=new THREE.Mesh(new THREE.SphereGeometry(1,48,32),new THREE.MeshStandardMaterial({color,roughness:.52}));
+    mesh.scale.set(w,h,d);mesh.position.set(x,y,z);mesh.rotation.z=angle;scene.add(mesh);
+  }
+  for(const side of [-1,1]){
+    part(ink,side*1.14,-.86,0,.055,.67,.055,-side*.91);
+    part(blue,side*1.63,-.46,.01,.21,.28,.18,-side*.57);
+    part(blue,side*1.43,-.42,.02,.105,.155,.1);
+  }
+  part(snow,0,-1.1,0,1.09,.89,.96);
+  part(blue,.7,-1,.85,.22,.57,.105,.29);
+  part(blue,0,-.55,.4,1.02,.265,.8);
+  part(ink,0,-.48,.55,1,.205,.7);
+  part(snow,0,.35,.06,1.28,1,1);
+  part(blue,-.08,1.12,0,1.12,.65,.9,-.08);
+  part(snow,-.6,1.76,.1,.23,.23,.23);
+  part(ink,0,1.03,.46,1.24,.235,.73,-.06);
+  part(gold,.68,.99,1.15,.095,.095,.08);
+  part(gold,0,-.08,1.06,.17,.105,.13);
+  const canvas=document.createElement('canvas');canvas.width=canvas.height=384;
+  sharedRenderer.setViewport(0,0,384,384);
+  sharedRenderer.setScissor(0,0,384,384);
+  sharedRenderer.clear();sharedRenderer.render(scene,cam);
+  canvas.getContext('2d').drawImage(sharedRenderer.domElement,0,0,384,384,0,0,384,384);
+  snowSprite=canvas.toDataURL();
+  scene.traverse(obj=>{obj.geometry?.dispose();obj.material?.dispose()});
+  return snowSprite;
+}

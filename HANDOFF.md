@@ -1,6 +1,14 @@
 # 協作交接
 
-先讀 [進度紀錄](PROGRESS.md)。GAME 01（[規格](docs/GAME01.md)）、GAME 02（[規格](docs/GAME02.md)）、GAME 03（[規格](docs/GAME03.md)）以及 [GAME 04 友情排序](README.md#game-04-友情排序) 皆已實作完成。GAME 05–06 仍使用共用流程。
+先讀 [進度紀錄](PROGRESS.md)。GAME 01（[規格](docs/GAME01.md)）、GAME 02（[規格](docs/GAME02.md)）、GAME 03（[規格](docs/GAME03.md)）、[GAME 04 友情排序](README.md#game-04-友情排序) 與 [GAME 05 一個眼神就把你電暈](README.md#game-05-一個眼神就把你電暈) 皆已實作完成。GAME 06 仍使用共用流程。
+
+## GAME 05 維護（含主持人保密規則）
+
+- js/snow-deck.js 將 12 張既有頭像與 assets/game05/guests.png 的 3 個圖格組成 15 題。題庫另存於 IndexedDB 的 snow-deck-05-v1。網站與列印共用裁切結果及編號。修改內建素材後，舊裝置仍會讀取已存題庫，測試時請使用隔離瀏覽器。
+- js/game05.js 管理 session.snow。計時以 180 秒為準，切換檢視不重設截止時間。題庫版本或出戰名單改變時，須返回名單重開。js/three-stage.js 的 snowFigure 共用既有渲染器，版面與動畫在 css/game05.css。
+- js/snow-score.js 從每題答對者 ID 重算基本分（答對數 × 2 − 15）。未登記為 null，全錯為空陣列。先展示基本排名，揭曉隱藏規則後，沒認出自己的玩家再扣 10 分。例如答對 14 題但錯認自己，基本 13 分、最終 3 分。
+- 同分採並列跳號排名，主持人裁決只影響調酒順序。以倒數第三人的分數為受罰門檻，輪流配對並避開本人。寄生者跟隨宿主。snowReady 驗證批改、配對及處罰狀態，js/app.js 保存 snowReport。個人積分按最終排名套用 solo 表。
+- role0 至 role14 對應人物角色，洗牌後仍按角色播放。另有 intro、alert、secret、safe、final、mix 六段流程提示。自訂旁白與匯入備份只在主持裝置操作，勿提交私人題庫。
 
 ## GAME 04 維護
 
