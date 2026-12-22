@@ -1,6 +1,13 @@
 # 協作交接
 
-先讀 [進度紀錄](PROGRESS.md)。GAME 01（[規格](docs/GAME01.md)）與 GAME 02（[規格](docs/GAME02.md)）皆已實作完成。GAME 03–06 仍使用共用流程。
+先讀 [進度紀錄](PROGRESS.md)。GAME 01（[規格](docs/GAME01.md)）、GAME 02（[規格](docs/GAME02.md)）與 GAME 03（[規格](docs/GAME03.md)）皆已實作完成。GAME 04–06 仍使用共用流程。
+
+## GAME 03 維護
+
+- js/game03.js 管理抽籤、四場比賽、賞罰與改判。css/game03.css 的 .g3-live 是正式開錶後的全螢幕裁判介面。測試三強賽時應同時看見三隊的六個按鈕，選填失敗部位時其餘按鈕不能移位。
+- session.puzzle 保存 drawn、seedId、matches、activeMatch 和 penalty。比賽以 startedAt 和 elapsedBaseMs 續計。未開錶、暫停或倒數中不可驗收。tieOrder 只處理同部位且同秒的隊伍，三隊同分要依序選兩次。
+- revision 暫存原資格賽結果。改判確認前勿重建下游賽程。更改晉級名單會重建敗部及三強賽，未換隊則保留成績。js/app.js 將 puzzleReport 和個人積分一起寫入 IndexedDB，五名積分依序為 10、8、6、4、3，寄生者跟隨宿主。
+- assets/game03/ 隨站提供五段曉臻旁白。場次說明與正式倒數分開，倒數使用共用 voice.countdown 及 assets/audio/voice/cue-ready-go.mp3。更換語音後請測試 GO 開錶與重載續計。
 
 ## GAME 02 維護
 

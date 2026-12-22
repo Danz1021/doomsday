@@ -10,6 +10,16 @@ import {
   pauseClownTimer
 } from './game02.js';
 import {
+  ensurePuzzleState,
+  computePuzzleRanking,
+  puzzleReady,
+  buildPuzzleReport,
+  renderPuzzleStage,
+  bindPuzzleStage,
+  stopPuzzleRuntime,
+  pausePuzzleStopwatch
+} from './game03.js';
+import {
   GAMES,
   SCORING_TABLES,
   DEFAULT_PARASITE_IDS,
@@ -86,6 +96,7 @@ export function createGameEngine({
     if (drawAnimTimer) { clearInterval(drawAnimTimer); drawAnimTimer = null; }
     if (cancelReadyGo) { cancelReadyGo(); cancelReadyGo = null; }
     stopClownRuntime();
+    stopPuzzleRuntime();
     timerRunning = false;
     isShuffling = false;
     voiceCtrl?.stop();
@@ -158,6 +169,10 @@ export function createGameEngine({
       if (session.step === 5) session.reviewed = false;
       else ensureClownState(session);
     }
+    if (isPuzzle() && !session.puzzle && session.step >= 4) {
+      if (session.step === 5) session.reviewed = false;
+      else ensurePuzzleState(session);
+    }
     const resume = session.step === 4 && session.deadline;
     if (resume) {
       session.remainingSec = secondsLeft();
@@ -227,6 +242,9 @@ export function createGameEngine({
   function computeSettlement() {
     if (isClown() && session.clown) {
       return computeClownRanking(session, getState().players);
+    }
+    if (isPuzzle() && session.puzzle) {
+      return computePuzzleRanking(session, getState().players);
     }
     const playIds = getActivePlayIds();
     const parasiteIds = getParasiteIds();
@@ -344,6 +362,7 @@ export function createGameEngine({
 
   const isCase = () => currentGame.id === '01';
   const isClown = () => currentGame.id === '02';
+  const isPuzzle = () => currentGame.id === '03';
 
   function finishSearch() {
     if (session.investigation) return goToStep(5);
@@ -403,7 +422,8 @@ export function createGameEngine({
       if (nextStep === 5) {
         if (isCase() && !caseReady(session)) return showToast('請先完成鑑定與處罰流程');
         if (isClown() && !clownReady(session)) return showToast('請先完成全部組別挑戰、三順位裁決與特調儀式');
-        if (!isCase() && !isClown() && !reviewScores()) return;
+        if (isPuzzle() && !puzzleReady(session)) return showToast('請先完成三階段賽程與調酒儀式');
+        if (!isCase() && !isClown() && !isPuzzle() && !reviewScores()) return;
       }
       if (nextStep === 3 && getParasiteIds().length && !session.parasiteLocked) {
         session.parasiteLocked = true;
@@ -412,14 +432,17 @@ export function createGameEngine({
     }
     if (isCase() && session.step === 5 && !session.investigation && nextStep === 4) nextStep = 3;
     if (isClown() && session.step === 5 && !session.clown && nextStep === 4) nextStep = 3;
+    if (isPuzzle() && session.step === 5 && !session.puzzle && nextStep === 4) nextStep = 3;
     const reset = session.step >= 4 && nextStep < 4;
     if (reset && !confirm('返回調整陣容會清除本次計時及分數，已入帳成績保留。確定繼續？')) return;
     voiceCtrl?.stop();
     if (timerRunning) pauseTimer();
     if (isClown()) pauseClownTimer(session);
+    if (isPuzzle()) pausePuzzleStopwatch(session);
     if (reset) {
       delete session.investigation;
       delete session.clown;
+      delete session.puzzle;
       session.teams.forEach(t => { t.rawScore = 0; });
       session.soloScores = {};
       session.marked = {};
@@ -434,6 +457,9 @@ export function createGameEngine({
     if (isClown() && nextStep === 4 && session.step === 5 && session.clown) {
       session.clown.penalty = null;
     }
+    if (isPuzzle() && nextStep === 4 && session.step === 5 && session.puzzle) {
+      session.puzzle.penalty = null;
+    }
     if (nextStep === 3) session.teamCount = isClown() ? getActivePlayIds().length / 2 : currentGame.teamCount || 0;
     session.reviewed = nextStep === 5;
     if (nextStep >= 3) {
@@ -441,6 +467,9 @@ export function createGameEngine({
     }
     if (isClown() && nextStep === 4) {
       ensureClownState(session);
+    }
+    if (isPuzzle() && nextStep === 4) {
+      ensurePuzzleState(session);
     }
 
     session.step = nextStep;
@@ -1085,6 +1114,8 @@ export function createGameEngine({
       bodyHtml = renderCase(session, getState().players);
     } else if (session.step === 4 && isClown()) {
       bodyHtml = renderClownStage(session, getState().players);
+    } else if (session.step === 4 && isPuzzle()) {
+      bodyHtml = renderPuzzleStage(session, getState().players);
     } else if (session.step === 4) bodyHtml = renderStep4TimerAndScore();
     else bodyHtml = renderStep5Settlement();
 
@@ -1148,11 +1179,30 @@ export function createGameEngine({
       }
     }
 
+    if (isPuzzle()) {
+      const p = session.puzzle;
+      const lbl = p?.phase === 'draw' ? '賽程抽籤'
+        : (p?.phase === 'ceremony' ? '調酒儀式'
+          : ({ q1: '資格賽①', q2: '資格賽②', loser: '敗部賽', final: '萬胖歸宗' }[p?.activeMatch] || '拼圖對決'));
+      rootEl.querySelector('[data-jump-step="4"] .quest-label').textContent = lbl;
+      if (session.step === 5) {
+        const prev = rootEl.querySelector('#gePrevStep');
+        prev.textContent = session.puzzle ? '← 返回調酒儀式' : '重新開始賽程';
+        if (session.puzzle) {
+          const pNote = document.createElement('p');
+          pNote.className = 'ci-summary';
+          pNote.textContent = session.puzzle.penalty === 'done' ? '特調處罰已完成' : '已跳過特調處罰';
+          rootEl.querySelector('.tickets-section').prepend(pNote);
+        }
+      }
+    }
+
     // Global nav bindings
     document.getElementById('geBackLobby')?.addEventListener('click', () => {
       if (committing || isShuffling) return;
       if (timerRunning) pauseTimer();
       if (isClown()) pauseClownTimer(session);
+      if (isPuzzle()) pausePuzzleStopwatch(session);
       stopAllRuntime();
       persist();
       onExitToLobby?.();
@@ -1163,6 +1213,7 @@ export function createGameEngine({
     document.getElementById('gePrevStep')?.addEventListener('click', () => {
       if (isCase() && session.step === 5 && !session.investigation) goToStep(3);
       else if (isClown() && session.step === 5 && !session.clown) goToStep(3);
+      else if (isPuzzle() && session.step === 5 && !session.puzzle) goToStep(3);
       else goToStep(session.step - 1);
     });
     document.getElementById('geNextStep')?.addEventListener('click', () => goToStep(session.step + 1));
@@ -1354,6 +1405,18 @@ export function createGameEngine({
       return;
     }
 
+    if (session.step === 4 && isPuzzle()) {
+      bindPuzzleStage(rootEl, session, {
+        players: getState().players,
+        voice: voiceCtrl,
+        save: persist,
+        render,
+        finish: () => goToStep(5),
+        toast: showToast
+      });
+      return;
+    }
+
     // Step 4 bindings
     if (session.step === 4) {
       document.getElementById('geBtnReadyGo')?.addEventListener('click', triggerReadyGo);
@@ -1463,6 +1526,13 @@ export function createGameEngine({
             return showToast('請先完成全部組別挑戰、三順位裁決與特調儀式');
           }
           settlement.clownReport = buildClownReport(session, getState().players);
+        }
+        if (isPuzzle()) {
+          if (!puzzleReady(session)) {
+            committing = false;
+            return showToast('請先完成三階段賽程與調酒儀式');
+          }
+          settlement.puzzleReport = buildPuzzleReport(session, getState().players);
         }
         SFX.victory();
         stopAllRuntime();
