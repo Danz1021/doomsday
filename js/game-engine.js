@@ -1,3 +1,4 @@
+import {initMemory, bindMemory, memoryView, memoryReport, memoryReady, winner as memoryWinner, stopMemory, pauseMemory} from './game04.js';
 import { beginCase, caseReady, bindCase, renderCase, searchBoard, penaltyRecord, tally } from './case01.js';
 import {
   ensureClownState,
@@ -92,6 +93,7 @@ export function createGameEngine({
   let cancelReadyGo = null;
 
   function stopAllRuntime() {
+    if (isMemory()) stopMemory();
     if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
     if (drawAnimTimer) { clearInterval(drawAnimTimer); drawAnimTimer = null; }
     if (cancelReadyGo) { cancelReadyGo(); cancelReadyGo = null; }
@@ -172,6 +174,11 @@ export function createGameEngine({
     if (isPuzzle() && !session.puzzle && session.step >= 4) {
       if (session.step === 5) session.reviewed = false;
       else ensurePuzzleState(session);
+    }
+    if (isMemory()) {
+      session.deadline = null;
+      if (session.step === 4) initMemory(session);
+      if (session.step === 5 && !memoryReady(session)) session.reviewed = false;
     }
     const resume = session.step === 4 && session.deadline;
     if (resume) {
@@ -284,7 +291,16 @@ export function createGameEngine({
       e.rank = currentRank;
     });
 
-    const isTeam2Tie = currentGame.scoringType === 'team2'
+    const extra = isMemory() && session.memory?.phase === 'result' && session.memory.gaps[0] !== null
+      ? memoryWinner(session.memory) : null;
+    if (extra === 0 || extra === 1) {
+      if (entries[0].key !== session.teams[extra].id) entries.reverse();
+      entries.forEach((e,i) => {
+        e.rank = i+1;
+        e.scoreLabel = '正賽 '+e.rawScore+' 分 · 加賽'+(i?'敗':'勝');
+      });
+    }
+    const isTeam2Tie = extra !== 0 && extra !== 1 && currentGame.scoringType === 'team2'
       && entries.length === 2
       && entries[0].rawScore === entries[1].rawScore;
 
@@ -362,6 +378,7 @@ export function createGameEngine({
 
   const isCase = () => currentGame.id === '01';
   const isClown = () => currentGame.id === '02';
+  const isMemory = () => currentGame?.id === '04';
   const isPuzzle = () => currentGame.id === '03';
 
   function finishSearch() {
@@ -423,7 +440,8 @@ export function createGameEngine({
         if (isCase() && !caseReady(session)) return showToast('請先完成鑑定與處罰流程');
         if (isClown() && !clownReady(session)) return showToast('請先完成全部組別挑戰、三順位裁決與特調儀式');
         if (isPuzzle() && !puzzleReady(session)) return showToast('請先完成三階段賽程與調酒儀式');
-        if (!isCase() && !isClown() && !isPuzzle() && !reviewScores()) return;
+        if (isMemory() && !memoryReady(session)) return showToast('請完成回憶揭曉及處罰流程');
+        if (!isMemory() && !isCase() && !isClown() && !isPuzzle() && !reviewScores()) return;
       }
       if (nextStep === 3 && getParasiteIds().length && !session.parasiteLocked) {
         session.parasiteLocked = true;
@@ -433,12 +451,22 @@ export function createGameEngine({
     if (isCase() && session.step === 5 && !session.investigation && nextStep === 4) nextStep = 3;
     if (isClown() && session.step === 5 && !session.clown && nextStep === 4) nextStep = 3;
     if (isPuzzle() && session.step === 5 && !session.puzzle && nextStep === 4) nextStep = 3;
+    if (isMemory() && session.step === 5 && !session.memory && nextStep === 4) nextStep = 3;
     const reset = session.step >= 4 && nextStep < 4;
     if (reset && !confirm('返回調整陣容會清除本次計時及分數，已入帳成績保留。確定繼續？')) return;
     voiceCtrl?.stop();
     if (timerRunning) pauseTimer();
     if (isClown()) pauseClownTimer(session);
     if (isPuzzle()) pausePuzzleStopwatch(session);
+    if (isMemory()) {
+      stopMemory();
+      voiceCtrl.stop();
+      if (reset) delete session.memory;
+      if (nextStep === 4) {
+        initMemory(session);
+        session.memory.penalty = null;
+      }
+    }
     if (reset) {
       delete session.investigation;
       delete session.clown;
@@ -1114,6 +1142,8 @@ export function createGameEngine({
       bodyHtml = renderCase(session, getState().players);
     } else if (session.step === 4 && isClown()) {
       bodyHtml = renderClownStage(session, getState().players);
+    } else if (session.step === 4 && isMemory()) {
+      bodyHtml = memoryView();
     } else if (session.step === 4 && isPuzzle()) {
       bodyHtml = renderPuzzleStage(session, getState().players);
     } else if (session.step === 4) bodyHtml = renderStep4TimerAndScore();
@@ -1197,12 +1227,17 @@ export function createGameEngine({
       }
     }
 
+    if (isMemory()) {
+      rootEl.querySelector('[data-jump-step="4"] .quest-label').textContent = '回憶排序';
+      if (session.step === 5) rootEl.querySelector('#gePrevStep').textContent = session.memory ? '← 返回核對' : '重新分隊';
+    }
     // Global nav bindings
     document.getElementById('geBackLobby')?.addEventListener('click', () => {
       if (committing || isShuffling) return;
       if (timerRunning) pauseTimer();
       if (isClown()) pauseClownTimer(session);
       if (isPuzzle()) pausePuzzleStopwatch(session);
+      if (isMemory()) pauseMemory(session);
       stopAllRuntime();
       persist();
       onExitToLobby?.();
@@ -1218,6 +1253,10 @@ export function createGameEngine({
     });
     document.getElementById('geNextStep')?.addEventListener('click', () => goToStep(session.step + 1));
 
+    if (isMemory() && [1,4].includes(session.step)) {
+      bindMemory(rootEl,session,{players:getState().players,voice:voiceCtrl,save:persist,finish:()=>goToStep(5),toast:showToast});
+      if (session.step === 4) return;
+    }
     // Step 1 bindings
     if (session.step === 1) {
       rootEl.querySelectorAll('[data-voice-pick]').forEach(btn => {
@@ -1510,6 +1549,13 @@ export function createGameEngine({
         if (overwrite && !confirm('本關已入帳，將覆寫成績與個人積分。確定更新？')) return;
         committing = true;
         const settlement = computeSettlement();
+        if (isMemory()) {
+          if (!memoryReady(session)) {
+            committing = false;
+            return showToast('請完成回憶揭曉及處罰流程');
+          }
+          settlement.memoryReport = memoryReport(session);
+        }
         if (isCase()) {
           if (!caseReady(session)) {
             committing = false;

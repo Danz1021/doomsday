@@ -663,6 +663,7 @@ async function boot() {
         playerResults: settlement.playerResults,
         ...(settlement.caseReport ? {caseReport:settlement.caseReport} : {}),
         ...(settlement.clownReport ? {clownReport:settlement.clownReport} : {}),
+        ...(settlement.memoryReport ? {memoryReport:settlement.memoryReport} : {}),
         ...(settlement.puzzleReport ? {puzzleReport:settlement.puzzleReport} : {})
       };
 

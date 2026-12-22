@@ -1,6 +1,14 @@
 # 協作交接
 
-先讀 [進度紀錄](PROGRESS.md)。GAME 01（[規格](docs/GAME01.md)）、GAME 02（[規格](docs/GAME02.md)）與 GAME 03（[規格](docs/GAME03.md)）皆已實作完成。GAME 04–06 仍使用共用流程。
+先讀 [進度紀錄](PROGRESS.md)。GAME 01（[規格](docs/GAME01.md)）、GAME 02（[規格](docs/GAME02.md)）、GAME 03（[規格](docs/GAME03.md)）以及 [GAME 04 友情排序](README.md#game-04-友情排序) 皆已實作完成。GAME 05–06 仍使用共用流程。
+
+## GAME 04 維護
+
+- js/game04.js 管理 session.memory。流程為 clock → enter → reveal，同分再走 bonus → judge，最後進入 result。回大廳暫停計時，重新整理依 until 恢復。回到分隊調整會清除本局進度。
+- 分數由 scores 依兩隊答案與已公布格數重算，回看不重複加分。加賽只決定排名。js/game-engine.js 在正賽同分時採用 memoryWinner，0、1 表示隊伍索引，-1 表示平手。memoryReady 檢查答案、裁決與處罰狀態，js/app.js 將 memoryReport 寫入本關結果。
+- js/album04.js 負責管理、驗證、備份與列印。自訂相簿使用 IndexedDB 的 memory-album-04-v1，獨立於遊戲進度。相簿版本不符時須回分隊重開。修改內建題序時請同步更新預設版本 sample-1，避免續玩時套用新答案。
+- js/memories04.js 依代號記錄日期、圖格及故事。css/game04.css 與列印樣式共用 assets/game04/album.png 的 4 × 3 圖格。A–J 和 X 各有一段同名 MP3，另有 intro、bonus、end 三段。替換示範內容時同步核對圖格、印刷卡及旁白。
+- 示範正解為 D B H F A J E I C G，X 在 H 與 F 之間。驗收時可讓其中一隊交換首兩張，應為 8 比 10。再讓兩隊都填 A 到 J，應為 1 比 1，可測加賽與人工裁決。
 
 ## GAME 03 維護
 
