@@ -1894,10 +1894,18 @@ body.mode-dark .toast {
   height: 30px;
   border-radius: 999px;
   border: none;
-  background: rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.14);
   color: #FFF;
-  font-size: 14px;
+  font-size: 13px;
   cursor: pointer;
+  transition: opacity 0.2s ease, background-color 0.2s ease;
+}
+.broadcast-mini-btn:hover:not(:disabled) { background: rgba(255, 255, 255, 0.24); }
+.broadcast-mini-btn:disabled { opacity: 0.32; cursor: not-allowed; }
+
+.stage-cta-bar .stage-ghost-btn {
+  border-color: rgba(245, 208, 122, 0.34);
+  color: var(--ap-ink);
 }
 
 /* 4 Tactile Mission Cards */
@@ -2377,6 +2385,10 @@ body.mode-light .fate-bond-box {
 
 .reactor-sub {
   margin-top: 6px;
+  max-width: 152px;
+  padding-inline: 6px;
+  text-align: center;
+  line-height: 1.35;
   font-size: 12px;
   font-weight: 700;
   color: var(--ap-muted);

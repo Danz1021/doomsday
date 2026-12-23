@@ -669,22 +669,32 @@ export function createGameEngine({
     });
   }
 
-  function getBriefingVoiceSrc(voiceId) {
-    if (voiceId === 'hsiaochen' && currentGame?.id) {
+  function getBriefingVoiceSrc() {
+    if (currentGame?.id) {
       return `./assets/audio/voice/game-${currentGame.id}.mp3`;
     }
-    const prof = VOICE_PROFILES.find(v => v.id === voiceId) || VOICE_PROFILES[0];
-    return prof.sampleSrc;
+    return VOICE_PROFILES[0].sampleSrc;
+  }
+
+  function syncVoiceUi(vState = voiceCtrl?.getState() || {}) {
+    const playBtn = document.getElementById('geVoicePlay');
+    const stopBtn = document.getElementById('geVoiceStop');
+    if (!playBtn) return;
+    const isLive = Boolean(vState.playing && !vState.paused);
+    const isPaused = Boolean(vState.paused);
+    playBtn.classList.toggle('is-live', isLive);
+    playBtn.innerHTML = `<span>${isLive ? '⏸' : '▶'}</span><span>${isLive ? '旁白播報中' : (isPaused ? '繼續播報' : '播放本關規則語音')}</span>`;
+    if (stopBtn) stopBtn.disabled = !(isLive || isPaused);
   }
 
   // ==================== STAGE 1: CINEMATIC MISSION BRIEFING ====================
   function renderStep1Rules() {
-    const selectedVoice = getSavedVoiceId();
     const vState = voiceCtrl?.getState() || {};
+    const isLive = Boolean(vState.playing && !vState.paused);
+    const isPaused = Boolean(vState.paused);
     const bg = (getState().theme === 'dark' && currentGame.darkBgOverride)
       ? currentGame.darkBgOverride
       : currentGame.bg;
-    const playLabel = selectedVoice === 'hsiaochen' ? '播放本關規則語音' : '試聽此聲線';
 
     return `
       <!-- Live 3D Cinematic Briefing Stage -->
@@ -704,20 +714,15 @@ export function createGameEngine({
 
           <!-- Compact Broadcast Voice Bar integrated right into stage -->
           <div class="broadcast-dock">
-            <button id="geVoicePlay" type="button" class="broadcast-play-btn ${vState.playing && !vState.paused ? 'is-live' : ''}">
-              <span>${vState.playing && !vState.paused ? '⏸' : '▶'}</span>
-              <span>${vState.playing && !vState.paused ? '旁白播報中' : playLabel}</span>
+            <button id="geVoicePlay" type="button" class="broadcast-play-btn ${isLive ? 'is-live' : ''}">
+              <span>${isLive ? '⏸' : '▶'}</span>
+              <span>${isLive ? '旁白播報中' : (isPaused ? '繼續播報' : '播放本關規則語音')}</span>
             </button>
 
-            <div class="broadcast-voices">
-              ${VOICE_PROFILES.map(v => `
-                <button type="button" class="voice-actor-pill ${v.id === selectedVoice ? 'is-active' : ''}" data-voice-pick="${v.id}">
-                  🎙 ${v.short}
-                </button>
-              `).join('')}
-            </div>
+            <span class="voice-actor-pill is-active" style="cursor:default;">🎙 曉臻主持</span>
 
-            <button id="geVoiceReplay" type="button" class="broadcast-mini-btn" title="重播語音">↺</button>
+            <button id="geVoiceReplay" type="button" class="broadcast-mini-btn" title="重播本關規則">↺</button>
+            <button id="geVoiceStop" type="button" class="broadcast-mini-btn" title="停止播報" ${isLive || isPaused ? '' : 'disabled'}>⏹</button>
           </div>
         </div>
       </div>
@@ -1198,7 +1203,6 @@ export function createGameEngine({
     } else if (session.step === 4) bodyHtml = renderStep4TimerAndScore();
     else bodyHtml = renderStep5Settlement();
 
-    rootEl.classList.toggle('g2-arcade', isClown());
     rootEl.innerHTML = `
       <div class="quest-topbar">
         <button id="geBackLobby" type="button" class="back-pill">
@@ -1329,30 +1333,20 @@ export function createGameEngine({
     }
     // Step 1 bindings
     if (session.step === 1) {
-      rootEl.querySelectorAll('[data-voice-pick]').forEach(btn => {
-        btn.addEventListener('click', () => {
-          const id = btn.dataset.voicePick;
-          saveVoiceId(id);
-          const prof = VOICE_PROFILES.find(v => v.id === id);
-          if (prof) voiceCtrl?.playFile(getBriefingVoiceSrc(id), prof.name);
-          render();
-        });
-      });
       document.getElementById('geVoicePlay')?.addEventListener('click', () => {
         const vState = voiceCtrl?.getState();
-        if (vState?.playing || vState?.paused) {
+        const src = getBriefingVoiceSrc();
+        if ((vState?.playing || vState?.paused) && vState.currentSrc === src) {
           voiceCtrl.togglePause();
         } else {
-          const vid = getSavedVoiceId();
-          const prof = VOICE_PROFILES.find(v => v.id === vid) || VOICE_PROFILES[0];
-          voiceCtrl?.playFile(getBriefingVoiceSrc(vid), prof.name);
+          voiceCtrl?.playFile(src, `${currentGame.code} 開場規則`);
         }
-        render();
       });
       document.getElementById('geVoiceReplay')?.addEventListener('click', () => {
-        const vid = getSavedVoiceId();
-        const prof = VOICE_PROFILES.find(v => v.id === vid) || VOICE_PROFILES[0];
-        voiceCtrl?.playFile(getBriefingVoiceSrc(vid), prof.name);
+        voiceCtrl?.playFile(getBriefingVoiceSrc(), `${currentGame.code} 開場規則`);
+      });
+      document.getElementById('geVoiceStop')?.addEventListener('click', () => {
+        voiceCtrl?.stop();
       });
     }
 
@@ -1680,6 +1674,7 @@ export function createGameEngine({
   return {
     openGame,
     stopAllRuntime,
+    syncVoiceUi,
     getActiveStageGameId: () => (currentGame && session?.step === 1 ? currentGame.id : null)
   };
 }

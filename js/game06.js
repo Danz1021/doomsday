@@ -26,7 +26,7 @@ export function arenaView(){
 export async function bindArena(root,s,{players,voice,save,finish,toast}){
   if(s.step===1){
     const actions=root.querySelector('.stage-cta-bar');
-    actions.insertAdjacentHTML('afterbegin',btn('bank','人物題庫',false,'stage-ghost-btn'));
+    actions.insertAdjacentHTML('afterbegin',btn('bank','📋 人物題庫',false,'stage-ghost-btn'));
     actions.firstElementChild.onclick=async e=>{
       const b=e.currentTarget;b.disabled=true;voice.stop();
       try{await manageBank(players)}catch{toast('無法開啟題庫，請檢查儲存空間')}finally{b.disabled=false}

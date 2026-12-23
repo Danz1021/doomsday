@@ -22,7 +22,7 @@ export function snowView(){
 export async function bindSnow(root,s,{players,voice,music,save,finish,toast}){
   if(s.step===1){
     const actions=root.querySelector('.stage-cta-bar');
-    actions.insertAdjacentHTML('afterbegin',button('manage','雪人管理中心','stage-ghost-btn'));
+    actions.insertAdjacentHTML('afterbegin',button('manage','⛄ 雪人管理中心','stage-ghost-btn'));
     actions.firstElementChild.onclick=async e=>{
       const b=e.currentTarget;b.disabled=true;voice.stop();
       try{await manageSnow(players)}catch{toast('無法載入雪人，請檢查照片與儲存空間')}finally{b.disabled=false}

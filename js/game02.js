@@ -2,6 +2,7 @@
 import { SCORING_TABLES } from './games-data.js';
 import { getAvatarSrc } from './players-ui.js';
 import { SFX } from './sfx-voice.js';
+import { renderSceneToCanvas } from './three-stage.js';
 
 
 const ROUND_SECONDS = 60;
@@ -20,30 +21,6 @@ function shuffleArr(arr) {
     [copy[i], copy[j]] = [copy[j], copy[i]];
   }
   return copy;
-}
-
-// Five-bit rows for the LED timer and the start signal.
-const glyphs = {
-  0:[14,27,27,27,27,27,14], 1:[4,12,28,12,12,12,31],
-  2:[30,3,3,14,24,24,31], 3:[30,3,3,14,3,3,30],
-  4:[6,14,22,22,31,6,6], 5:[31,24,24,30,3,3,30],
-  6:[14,24,24,30,27,27,14], 7:[31,3,6,6,12,12,12],
-  8:[14,27,27,14,27,27,14], 9:[14,27,27,15,3,3,14],
-  ':':[0,4,4,0,4,4,0], G:[14,27,24,31,27,27,14],
-  O:[14,27,27,27,27,27,14], '!':[12,12,12,12,12,0,12]
-};
-function led(text) {
-  let x = 0, path = '';
-  for (const ch of text) {
-    if (ch === ':') x -= 2;
-    glyphs[ch].forEach((row, y) => {
-      for (let i = 0; i < 5; i++) {
-        if (row & (16 >> i)) path += `M${x+i} ${y}h1v1h-1Z`;
-      }
-    });
-    x += ch === ':' ? 4 : 6;
-  }
-  return `<span class="g2-readout">${text}</span><svg class="g2-led" aria-hidden="true" viewBox="0 0 ${x-1} 7"><path fill="currentColor" d="${path}"/></svg>`;
 }
 
 function fmtClock(sec) {
@@ -377,7 +354,7 @@ function renderPhaseBar(phase) {
         const cls = i === curIdx ? 'is-now' : (i < curIdx ? 'is-past' : '');
         return `
           <div class="g2-phase-pill ${cls}">
-            <span class="g2-phase-no">${i < curIdx ? '✓' : p.num}</span>
+            <span>${i < curIdx ? '✓' : p.icon}</span>
             <span>${p.label}</span>
           </div>
         `;
@@ -494,6 +471,14 @@ function renderRunStage(session, players) {
       ? '⏱️ 超過 60 秒未黏貼（判定失敗）'
       : (run.status === 'dq' ? '🚫 違規失格' : '準備就緒 · 限時 60 秒（含轉 3 圈）'));
 
+  const dialSubText = run.status === 'stuck'
+    ? `已黏貼 · ${run.elapsedSec}s`
+    : (run.status === 'timeout'
+      ? '時間到 · 失敗'
+      : (run.status === 'dq'
+        ? '違規失格'
+        : (isRunning ? (urgent ? '🔥 最後倒數！' : '轉 3 圈出發！') : (rem < ROUND_SECONDS ? '已暫停' : '準備就緒'))));
+
   return `
     <!-- 6-Team Turn Rail -->
     <div class="g2-turn-rail">
@@ -526,8 +511,8 @@ function renderRunStage(session, players) {
               stroke-dasharray="${CIRCUMFERENCE}" stroke-dashoffset="${offset}" transform="rotate(-90 110 110)" />
           </svg>
           <div class="reactor-center">
-            <div id="g2ClockText" class="display-title reactor-digits" style="color:${(urgent || rem <= 0) ? '#FF453A' : '#FFFDF8'};">${led(fmtClock(rem))}</div>
-            <div id="g2ClockSub" class="reactor-sub">${esc(statusText)}</div>
+            <div id="g2ClockText" class="display-title reactor-digits" style="color:${(urgent || rem <= 0) ? '#FF453A' : 'var(--ap-ink)'};">${fmtClock(rem)}</div>
+            <div id="g2ClockSub" class="reactor-sub">${esc(dialSubText)}</div>
           </div>
         </div>
 
@@ -544,11 +529,12 @@ function renderRunStage(session, players) {
 
       <!-- Right: Spotlight Pair Card + Outcome Controls -->
       <div class="g2-spotlight-card" style="--team-c:${team?.color || '#E11D48'};">
-        <div class="g2-spot-top"><span class="g2-mascot" aria-hidden="true"></span>
+        <div class="g2-spot-top">
           <div>
             <div class="stage-kicker display-num">NOW PERFORMING · 第 ${c.activeIdx + 1} 棒</div>
             <h2 class="display-title g2-spot-team">${esc(team?.name || tid)}</h2>
           </div>
+          <canvas id="geHero3dCanvas" data-stage-three-id="02" class="g2-mini-3d" aria-hidden="true"></canvas>
         </div>
 
         <div class="g2-spot-duo">
@@ -913,6 +899,12 @@ export function bindClownStage(root, session, { players, voice, save, render, fi
   };
   syncScores();
 
+  const cv = root.querySelector('#geHero3dCanvas');
+  if (cv) {
+    requestAnimationFrame(() => {
+      if (cv.isConnected) renderSceneToCanvas('02', cv, false);
+    });
+  }
 
   // ---- Active run timer helpers ----
   const getActiveTid = () => c.order[c.activeIdx];
@@ -929,7 +921,7 @@ export function bindClownStage(root, session, { players, voice, save, render, fi
 
     const rem = run.deadline ? Math.max(0, (run.deadline - Date.now()) / 1000) : (run.remainingSec ?? ROUND_SECONDS);
     const label = fmtClock(rem);
-    if (clockEl.textContent !== label) clockEl.innerHTML = led(label);
+    if (clockEl.textContent !== label) clockEl.textContent = label;
     const ratio = Math.max(0, Math.min(1, rem / ROUND_SECONDS));
     ringEl.style.strokeDashoffset = String(CIRCUMFERENCE * (1 - ratio));
 
@@ -937,9 +929,9 @@ export function bindClownStage(root, session, { players, voice, save, render, fi
     const warn = rem <= 30 && rem > 10;
     const stroke = (urgent || rem <= 0) ? '#FF453A' : (warn ? '#F5D07A' : '#30D158');
     ringEl.style.stroke = stroke;
-    clockEl.style.color = (urgent || rem <= 0) ? '#FF453A' : '#FFFDF8';
+    clockEl.style.color = (urgent || rem <= 0) ? '#FF453A' : 'var(--ap-ink)';
     wrapEl?.classList.toggle('is-urgent', urgent);
-    if (subEl && run.deadline) subEl.textContent = urgent ? '🔥 最後倒數！快貼上去！' : '🌀 轉 3 圈後聽指揮前進！';
+    if (subEl && run.deadline) subEl.textContent = urgent ? '🔥 最後倒數！' : '轉 3 圈出發！';
     if (toggleBtn) toggleBtn.textContent = run.deadline ? '⏸ 暫停' : (rem < ROUND_SECONDS && rem > 0 ? '▶ 繼續' : '▶ 直接計時');
   };
 
@@ -1123,7 +1115,7 @@ export function bindClownStage(root, session, { players, voice, save, render, fi
           cancelG2Ready = null;
           startRunTimer(false);
           root.querySelector('.g2-run-grid')?.scrollIntoView({block:'nearest', behavior:'instant'});
-        }, led);
+        });
         return;
       }
 

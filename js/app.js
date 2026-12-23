@@ -630,12 +630,14 @@ async function boot() {
     }
   });
 
+  let gameEngine = null;
   const voiceCtrl = createVoiceController({
     onDuckBgm: (duck) => audioCtrl.setDucked(duck),
+    onStatusChange: (vState) => gameEngine?.syncVoiceUi?.(vState),
     showToast
   });
 
-  const gameEngine = createGameEngine({
+  gameEngine = createGameEngine({
     getState: () => state,
     voiceCtrl,
     music: audioCtrl,
