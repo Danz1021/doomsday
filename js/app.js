@@ -573,7 +573,7 @@ async function boot() {
         ? `<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4.5" height="16" rx="1.5"/><rect x="13.5" y="4" width="4.5" height="16" rx="1.5"/></svg>`
         : `<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="margin-left:2px;"><polygon points="6 4 20 12 6 20 6 4"/></svg>`;
 
-      musicTrackList.innerHTML = tracks.map((t, i) => `
+      musicTrackList.innerHTML = tracks.length > 1 ? tracks.map((t, i) => `
         <button type="button" class="music-track-item ${i === trackIndex ? 'is-active' : ''}" data-track-idx="${i}">
           <div style="min-width:0;">
             <div style="font-size:13px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${t.title}</div>
@@ -581,7 +581,7 @@ async function boot() {
           </div>
           <span style="font-size:12px; font-weight:700; flex-shrink:0;">${i === trackIndex && isPlaying ? '播放中' : (i === trackIndex ? '已選' : '')}</span>
         </button>
-      `).join('');
+      `).join('') : '';
 
       musicTrackList.querySelectorAll('[data-track-idx]').forEach(btn => {
         btn.addEventListener('click', () => {
@@ -589,6 +589,35 @@ async function boot() {
           audioCtrl.selectTrack(parseInt(btn.dataset.trackIdx, 10), true);
         });
       });
+    }
+  });
+
+  // 預設網頁開啟即嘗試自動播放；若瀏覽器阻擋自動播放，於首次點擊／觸控畫面時無縫自動啟動
+  let autoUnlockBound = false;
+  function clearAutoUnlock() {
+    if (!autoUnlockBound) return;
+    autoUnlockBound = false;
+    window.removeEventListener('pointerdown', onFirstGesture, true);
+    window.removeEventListener('keydown', onFirstGesture, true);
+  }
+  function onFirstGesture(e) {
+    if (e.target?.closest?.('#btnMusicPlayPause')) {
+      clearAutoUnlock();
+      return;
+    }
+    clearAutoUnlock();
+    musicHasStartedOnce = true;
+    if (!audioCtrl.getState().isPlaying) {
+      audioCtrl.play({ silent: true });
+    }
+  }
+  audioCtrl.play({ silent: true }).then((ok) => {
+    if (ok) {
+      musicHasStartedOnce = true;
+    } else {
+      autoUnlockBound = true;
+      window.addEventListener('pointerdown', onFirstGesture, true);
+      window.addEventListener('keydown', onFirstGesture, true);
     }
   });
 
@@ -609,15 +638,16 @@ async function boot() {
     }
   });
 
-  document.getElementById('btnMusicPlayPause').addEventListener('click', () => {
+  document.getElementById('btnMusicPlayPause')?.addEventListener('click', () => {
+    clearAutoUnlock();
     musicHasStartedOnce = true;
     audioCtrl.toggle();
   });
-  document.getElementById('btnMusicPrev').addEventListener('click', () => {
+  document.getElementById('btnMusicPrev')?.addEventListener('click', () => {
     musicHasStartedOnce = true;
     audioCtrl.prevTrack();
   });
-  document.getElementById('btnMusicNext').addEventListener('click', () => {
+  document.getElementById('btnMusicNext')?.addEventListener('click', () => {
     musicHasStartedOnce = true;
     audioCtrl.nextTrack();
   });

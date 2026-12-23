@@ -60,8 +60,8 @@
 - **首頁視覺與效能優化（Apple 官網 Holiday × iOS Liquid Glass）**：
   - 預設**深色模式**（聖誕墨綠 × 絲絨酒紅 × 香檳金氛圍光＋柔焦聖誕燈光散景＋四芒金星與飄雪），保留一鍵切換淺色。
   - 非均等旗艦 Bento 佈局（移除卡片 `+` 鈕、頁首極簡靠右控制列）、**Keynote 黑體**、無邊界漸進式毛玻璃文字遮罩、單一共享固定緩衝區 `WebGLRenderer`（零每幀 Framebuffer 重配、單通道光學玻璃、可視範圍 `IntersectionObserver`、閒置自動降頻 30fps、彈窗與背景分頁自動暫停、頁首一鍵 ⚡ 省電模式）。
-- **開源聖誕背景音樂與派對音效／人聲旁白**：
-  - 內建 3 首 **CC BY 4.0** 聖誕配樂（Kevin MacLeod / Incompetech：`deck-the-halls.mp3`、`jingle-bells.mp3`、`sugar-plum-fairy.mp3`，授權聲明見 `assets/audio/CREDITS.md`）。
+- **背景音樂與派對音效／人聲旁白**：
+  - 內建單曲循環 **聖誕跨年派對 BGM**（`assets/audio/xms.mp3`，1 小時 29 分壓縮最佳化版），預設網頁開啟即自動播放（若瀏覽器阻擋自動播放則於首次點擊無縫啟動），移除舊 3 首配樂。
   - 內建 Web Audio API 派對音效（抽籤滾動、鎖定綁定、答對／答錯、10 秒倒數、`GO!`、`Time's up!`、勝利音效）與旁白播放器（播報時自動壓低 BGM，支援暫停／重播／跳過）。
   - 已選定 **曉臻女聲（`zh-TW-HsiaoChenNeural`）** 為預設主持語音，並透過開源 `msedge-tts` 產出全部 **6 關專屬開場規則播報**（`game-01.mp3`–`game-06.mp3`）、**5 段共用舞台提示語音**（`cue-ready-go.mp3`、`cue-30s.mp3`、`cue-timeup.mp3`、`cue-parasite-locked.mp3`、`cue-settlement.mp3`），同時保留 3 款聲線試聽檔。
 - **參與人員系統**：

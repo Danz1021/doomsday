@@ -5,25 +5,11 @@ const KEY_AUDIO_TRACK = 'doomsday_bgm_track_v1';
 
 export const CHRISTMAS_TRACKS = [
   {
-    id: 'deck-the-halls',
-    title: 'Deck the Halls',
-    subtitle: '歡樂聖誕管弦 · 預設大廳',
-    artist: 'Kevin MacLeod (CC BY 4.0)',
-    src: './assets/audio/deck-the-halls.mp3'
-  },
-  {
-    id: 'jingle-bells',
-    title: 'Jingle Bells',
-    subtitle: '經典派對輕快節奏',
-    artist: 'Kevin MacLeod (CC BY 4.0)',
-    src: './assets/audio/jingle-bells.mp3'
-  },
-  {
-    id: 'sugar-plum-fairy',
-    title: 'Sugar Plum Fairy',
-    subtitle: '胡桃鉗優雅聖誕夜',
-    artist: 'Kevin MacLeod (CC BY 4.0)',
-    src: './assets/audio/sugar-plum-fairy.mp3'
+    id: 'xms',
+    title: '聖誕跨年派對 BGM',
+    subtitle: '單曲循環 · 全場氛圍配樂',
+    artist: 'Party BGM',
+    src: './assets/audio/xms.mp3'
   }
 ];
 
@@ -45,8 +31,8 @@ function readSavedTrackIdx() {
 
 export function createAudioController({ onStateChange, showToast }) {
   const audio = new Audio();
-  audio.preload = 'metadata';
-  audio.loop = false; // 自動播完接下一首聖誕歌
+  audio.preload = 'auto';
+  audio.loop = true; // 單曲循環播放
 
   let trackIndex = readSavedTrackIdx();
   let volume = readSavedVolume();
@@ -88,7 +74,7 @@ export function createAudioController({ onStateChange, showToast }) {
     });
   }
 
-  async function play() {
+  async function play({ silent = false } = {}) {
     try {
       await audio.play();
       isPlaying = true;
@@ -98,7 +84,7 @@ export function createAudioController({ onStateChange, showToast }) {
     } catch {
       isPlaying = false;
       notify();
-      showToast?.('瀏覽器需先點擊一次按鈕以啟用聖誕音樂');
+      if (!silent) showToast?.('瀏覽器需先點擊畫面以啟用背景音樂');
       return false;
     }
   }

@@ -35,9 +35,9 @@
           <div id="musicPopover" class="music-popover" role="dialog" aria-label="聖誕音樂控制">
             <div class="music-pop-head">
               <div style="min-width:0;">
-                <div class="music-pop-eyebrow">CHRISTMAS BGM · CC BY 4.0</div>
-                <div id="musicNowTitle" class="music-pop-title">Deck the Halls</div>
-                <div id="musicNowSub" class="music-pop-sub">歡樂聖誕管弦 · Kevin MacLeod</div>
+                <div class="music-pop-eyebrow">CHRISTMAS PARTY BGM</div>
+                <div id="musicNowTitle" class="music-pop-title">聖誕跨年派對 BGM</div>
+                <div id="musicNowSub" class="music-pop-sub">單曲循環 · 全場氛圍配樂</div>
               </div>
               <button id="btnMusicPlayPause" type="button" class="music-play-orb" aria-label="播放或暫停">
                 <span id="musicPlayIcon"></span>
@@ -45,20 +45,14 @@
             </div>
 
             <div class="music-transport">
-              <button id="btnMusicPrev" type="button" class="icon-circle-btn" style="width:30px; height:30px;" title="上一首" aria-label="上一首">
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><polygon points="19 20 9 12 19 4 19 20"/><rect x="5" y="4" width="2.5" height="16" rx="1"/></svg>
-              </button>
               <div class="music-vol-wrap">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--ap-muted); flex-shrink:0;"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
                 <input id="musicVolSlider" class="music-vol-slider" type="range" min="0" max="100" value="42" aria-label="音量" />
                 <span id="musicVolPct" style="font-size:12px; color:var(--ap-muted); min-width:34px; text-align:right; font-variant-numeric:tabular-nums;">42%</span>
               </div>
-              <button id="btnMusicNext" type="button" class="icon-circle-btn" style="width:30px; height:30px;" title="下一首" aria-label="下一首">
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 4 15 12 5 20 5 4"/><rect x="16.5" y="4" width="2.5" height="16" rx="1"/></svg>
-              </button>
             </div>
 
-            <div id="musicTrackList" class="music-track-list"></div>
+            <div id="musicTrackList" class="music-track-list" style="display:none;"></div>
           </div>
         </div>
 
