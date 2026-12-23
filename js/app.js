@@ -1,3 +1,4 @@
+import { openStandings } from './standings.js';
 import { GAMES } from './games-data.js';
 import {
   getSavedTheme,
@@ -134,7 +135,7 @@ function renderDockAndProgress() {
     return `<span class="dock-avatar-mini">${src ? `<img src="${src}" alt="${p.name}" />` : p.name.slice(0, 1)}</span>`;
   }).join('');
 
-  const doneCount = state.gameState.completedIds?.length || 0;
+  const doneCount = GAMES.filter(g => state.gameState.completedIds.includes(g.id)).length;
   const txt = `${doneCount} / ${GAMES.length}`;
   document.getElementById('navProgressNum').textContent = txt;
   document.getElementById('mobileProgressNum').textContent = txt;
@@ -715,11 +716,11 @@ async function boot() {
   document.getElementById('dockLobbyBtn').addEventListener('click', () => switchView('lobby'));
   document.getElementById('dockPlayersBtn').addEventListener('click', () => switchView('players'));
   document.getElementById('dockLeaderboardBtn').addEventListener('click', () => {
-    const remaining = GAMES.length - (state.gameState.completedIds?.length || 0);
+    const remaining = GAMES.filter(g => !state.gameState.completedIds.includes(g.id)).length;
     if (remaining > 0) {
       showToast(`尚餘 ${remaining} 關未完成，六關全數結束後自動解鎖總排行榜`);
     } else {
-      showToast('六關全數完成！總排行榜與頒獎儀式即將揭曉');
+      openStandings(state, showToast);
     }
   });
 

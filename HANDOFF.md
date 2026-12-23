@@ -2,6 +2,13 @@
 
 先讀 [進度紀錄](PROGRESS.md)。GAME 01（[規格](docs/GAME01.md)）、GAME 02（[規格](docs/GAME02.md)）、GAME 03（[規格](docs/GAME03.md)）、[GAME 04 友情排序](README.md#game-04-友情排序)、[GAME 05 一個眼神就把你電暈](README.md#game-05-一個眼神就把你電暈) 與 [GAME 06 問題人物](README.md#game-06-問題人物) 皆已實作完成。
 
+## 總排行榜維護
+
+- [主持流程](README.md#總排行榜)由 `js/app.js` 的大廳入口啟動。以 `GAMES` 逐關核對 `completedIds`，重複 ID 不會提早解鎖。部署時需包含 `js/standings.js` 與 `css/standings.css`。
+- `standings()` 按玩家 ID 讀取 `results[gameId].playerResults`，只加總 `points`，以 `rank === 1` 統計第一名次數。寄生分數已在單關結算時寫入，勿再次加上宿主分數。個人明細以宿主取得第一名計為寄生成功，受罰次數依各關報告判讀，跳過處罰不計。
+- `openStandings()` 使用原生 dialog。localStorage 的 `doomsday_standings_v1` 保存已確認的加賽順序與揭曉階段。各關入帳時間、玩家 ID 或各關角色、積分、名次改變時，舊紀錄失效。未確認的加賽草稿不保存。
+- 回歸測試需涵蓋未完賽鎖定、同分比第一名次數、多人加賽與撤回、分段揭曉、重載續看及重玩後舊裁決失效。測試請用隔離瀏覽器，避免寫入正式活動存檔。
+
 ## GAME 06 維護
 
 - js/game06.js 管理 session.arena。每回合的 players 和 legs 固定按紅、藍隊索引儲存，first 決定先攻。重新抽籤只改未出戰者。返回大廳會暫停，直接重載則按原起始時間續計。
