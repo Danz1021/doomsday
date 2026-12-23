@@ -1,3 +1,5 @@
+import {bindArena, arenaView, pauseArena, stopArena} from './game06.js';
+import {arenaReady, arenaReport, totals as arenaTotals, seconds as arenaSeconds} from './arena-score.js';
 import {bindSnow, snowView, pauseSnow, stopSnow} from './game05.js';
 import {snowReady, snowReport} from './snow-score.js';
 import {initMemory, bindMemory, memoryView, memoryReport, memoryReady, winner as memoryWinner, stopMemory, pauseMemory} from './game04.js';
@@ -96,6 +98,7 @@ export function createGameEngine({
   let cancelReadyGo = null;
 
   function stopAllRuntime() {
+    if (isArena()) stopArena();
     if (isSnow()) stopSnow();
     if (isMemory()) stopMemory();
     if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
@@ -188,6 +191,10 @@ export function createGameEngine({
       session.deadline = null;
       if (session.step === 5 && !snowReady(session)) session.reviewed = false;
     }
+    if (isArena()) {
+      session.deadline = null;
+      if (session.step === 5 && !arenaReady(session)) session.reviewed = false;
+    }
     const resume = session.step === 4 && session.deadline;
     if (resume) {
       session.remainingSec = secondsLeft();
@@ -235,7 +242,9 @@ export function createGameEngine({
 
     const pool = forceRandom ? shuffle(playIds) : [...playIds];
     const nextTeams = Array.from({ length: desiredTeams }, (_, i) => {
-      const pal = TEAM_PALETTES[i % TEAM_PALETTES.length];
+      const pal = isArena() && i===1
+        ? {name:'極光藍隊',color:'#259CFF',soft:'rgba(37,156,255,.15)'}
+        : TEAM_PALETTES[i % TEAM_PALETTES.length];
       const existing = session.teams[i];
       const defaultName = currentGame.mode === 'pairs' ? `第 ${i + 1} 組` : pal.name;
       return {
@@ -308,7 +317,16 @@ export function createGameEngine({
         e.scoreLabel = '正賽 '+e.rawScore+' 分 · 加賽'+(i?'敗':'勝');
       });
     }
-    const isTeam2Tie = extra !== 0 && extra !== 1 && currentGame.scoringType === 'team2'
+    const arena = isArena() && session.arena ? arenaTotals(session.arena) : null;
+    if (arena && arena.winner !== null) {
+      if (entries[0].key !== session.teams[arena.winner].id) entries.reverse();
+      entries.forEach((e,i) => {
+        e.rank = i+1;
+        const side = session.teams.findIndex(t => t.id === e.key);
+        e.scoreLabel = '正賽 '+e.rawScore+' 分 · '+arenaSeconds(arena.times[side])+' 秒 · '+arena.reason;
+      });
+    }
+    const isTeam2Tie = !arena && extra !== 0 && extra !== 1 && currentGame.scoringType === 'team2'
       && entries.length === 2
       && entries[0].rawScore === entries[1].rawScore;
 
@@ -386,6 +404,7 @@ export function createGameEngine({
 
   const isCase = () => currentGame.id === '01';
   const isClown = () => currentGame.id === '02';
+  const isArena = () => currentGame?.id === '06';
   const isSnow = () => currentGame?.id === '05';
   const isMemory = () => currentGame?.id === '04';
   const isPuzzle = () => currentGame.id === '03';
@@ -452,7 +471,8 @@ export function createGameEngine({
         if (isPuzzle() && !puzzleReady(session)) return showToast('請先完成三階段賽程與調酒儀式');
         if (isMemory() && !memoryReady(session)) return showToast('請完成回憶揭曉及處罰流程');
         if (isSnow() && !snowReady(session)) return showToast('請先完成揭曉、批改及調酒配對');
-        if (!isSnow() && !isMemory() && !isCase() && !isClown() && !isPuzzle() && !reviewScores()) return;
+        if (isArena() && !arenaReady(session)) return showToast('請完成六回合與特調配對');
+        if (!isArena() && !isSnow() && !isMemory() && !isCase() && !isClown() && !isPuzzle() && !reviewScores()) return;
       }
       if (nextStep === 3 && getParasiteIds().length && !session.parasiteLocked) {
         session.parasiteLocked = true;
@@ -464,6 +484,7 @@ export function createGameEngine({
     if (isPuzzle() && session.step === 5 && !session.puzzle && nextStep === 4) nextStep = 3;
     if (isMemory() && session.step === 5 && !session.memory && nextStep === 4) nextStep = 3;
     if (isSnow() && session.step === 5 && !session.snow && nextStep === 4) nextStep = 3;
+    if (isArena() && session.step === 5 && !session.arena && nextStep === 4) nextStep = 3;
     const reset = session.step >= 4 && nextStep < 4;
     if (reset && !confirm('返回調整陣容會清除本次計時及分數，已入帳成績保留。確定繼續？')) return;
     voiceCtrl?.stop();
@@ -483,6 +504,11 @@ export function createGameEngine({
       stopSnow();
       if (reset) delete session.snow;
       if (nextStep === 4 && session.snow) session.snow.penalty = null;
+    }
+    if (isArena()) {
+      stopArena();
+      if (reset) delete session.arena;
+      if (nextStep === 4 && session.arena) session.arena.penalty = null;
     }
     if (reset) {
       delete session.investigation;
@@ -522,7 +548,9 @@ export function createGameEngine({
     persist();
     if (nextStep === 5) {
       SFX.victory();
-      voiceCtrl?.playFile('./assets/audio/voice/cue-settlement.mp3', '本關結算揭曉');
+      if (isArena()) {
+        if (!session.arena.muted) voiceCtrl.playFile(session.arena.penalty==='done'?'./assets/game06/done.mp3':'./assets/audio/voice/cue-settlement.mp3','本關結算揭曉');
+      } else voiceCtrl?.playFile('./assets/audio/voice/cue-settlement.mp3', '本關結算揭曉');
     } else {
       SFX.click();
     }
@@ -1159,6 +1187,8 @@ export function createGameEngine({
       bodyHtml = renderCase(session, getState().players);
     } else if (session.step === 4 && isClown()) {
       bodyHtml = renderClownStage(session, getState().players);
+    } else if (session.step === 4 && isArena()) {
+      bodyHtml = arenaView();
     } else if (session.step === 4 && isSnow()) {
       bodyHtml = snowView();
     } else if (session.step === 4 && isMemory()) {
@@ -1254,12 +1284,18 @@ export function createGameEngine({
       rootEl.querySelector('[data-jump-step="4"] .quest-label').textContent = '雪夜偵查';
       if (session.step === 5) rootEl.querySelector('#gePrevStep').textContent = session.snow ? '← 返回調酒配對' : '重新確認名單';
     }
+    if (isArena()) {
+      rootEl.querySelector('[data-jump-step="4"] .quest-label').textContent = '問題對決';
+      if (session.step === 3) rootEl.querySelector('#geNextStep').textContent = '陣容鎖定，猜拳選先後攻 →';
+      if (session.step === 5) rootEl.querySelector('#gePrevStep').textContent = session.arena ? '← 返回配對' : '重新分隊';
+    }
     // Global nav bindings
     document.getElementById('geBackLobby')?.addEventListener('click', () => {
       if (committing || isShuffling) return;
       if (timerRunning) pauseTimer();
       if (isClown()) pauseClownTimer(session);
       if (isPuzzle()) pausePuzzleStopwatch(session);
+      if (isArena()) pauseArena(session);
       if (isSnow()) pauseSnow(session);
       if (isMemory()) pauseMemory(session);
       stopAllRuntime();
@@ -1284,6 +1320,11 @@ export function createGameEngine({
     if (isSnow() && [1,4].includes(session.step)) {
       bindSnow(rootEl,session,{players:getState().players,voice:voiceCtrl,music,save:persist,finish:()=>goToStep(5),toast:showToast})
         .catch(()=>showToast('雪人載入失敗，請檢查相片與裝置儲存空間'));
+      if (session.step === 4) return;
+    }
+    if (isArena() && [1,4].includes(session.step)) {
+      bindArena(rootEl,session,{players:getState().players,voice:voiceCtrl,save:persist,finish:()=>goToStep(5),toast:showToast})
+        .catch(()=>showToast('無法載入人物題庫，請確認瀏覽器儲存空間'));
       if (session.step === 4) return;
     }
     // Step 1 bindings
@@ -1578,6 +1619,13 @@ export function createGameEngine({
         if (overwrite && !confirm('本關已入帳，將覆寫成績與個人積分。確定更新？')) return;
         committing = true;
         const settlement = computeSettlement();
+        if (isArena()) {
+          if (!arenaReady(session)) {
+            committing = false;
+            return showToast('請先完成對決及特調配對');
+          }
+          settlement.arenaReport = arenaReport(session);
+        }
         if (isSnow()) {
           if (!snowReady(session)) {
             committing = false;

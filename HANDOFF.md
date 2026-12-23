@@ -1,6 +1,14 @@
 # 協作交接
 
-先讀 [進度紀錄](PROGRESS.md)。GAME 01（[規格](docs/GAME01.md)）、GAME 02（[規格](docs/GAME02.md)）、GAME 03（[規格](docs/GAME03.md)）、[GAME 04 友情排序](README.md#game-04-友情排序) 與 [GAME 05 一個眼神就把你電暈](README.md#game-05-一個眼神就把你電暈) 皆已實作完成。GAME 06 仍使用共用流程。
+先讀 [進度紀錄](PROGRESS.md)。GAME 01（[規格](docs/GAME01.md)）、GAME 02（[規格](docs/GAME02.md)）、GAME 03（[規格](docs/GAME03.md)）、[GAME 04 友情排序](README.md#game-04-友情排序)、[GAME 05 一個眼神就把你電暈](README.md#game-05-一個眼神就把你電暈) 與 [GAME 06 問題人物](README.md#game-06-問題人物) 皆已實作完成。
+
+## GAME 06 維護
+
+- js/game06.js 管理 session.arena。每回合的 players 和 legs 固定按紅、藍隊索引儲存，first 決定先攻。重新抽籤只改未出戰者。返回大廳會暫停，直接重載則按原起始時間續計。
+- js/arena-score.js 以整數記錄百分之一秒。正賽上限 18000，加賽上限 9000。totals 只加總前六回合，再依分數、耗時、加賽判勝。更正較早成績時，需先確認是否清除後續加賽。
+- js/game-engine.js 依勝方調整結算排名，避免正賽同分時誤發平手積分。arenaReady 核對出場、時間、配對與處罰狀態。js/app.js 儲存 arenaReport，包含各棒結果與配對。原始題目保留在本機場次進度，不寫入結算報表。
+- js/arena-bank.js 內含 100 題。首次載入再帶入成員，已儲存題庫優先讀取 IndexedDB 的 arena-questions-06-v1。姓名與別名正規化後排除重複。還原預設前先匯出自訂清單，避免遺失修改。
+- css/game06.css 負責競速、驟死賽與配對畫面。assets/game06/ 含 30 段曉臻播報，開賽沿用共用倒數。觸控在按下時停錶，驗收時確認放開手指不會連帶確認成績。
 
 ## GAME 05 維護（含主持人保密規則）
 
@@ -48,7 +56,7 @@
 ## 修改入口與注意事項
 
 - js/storage.js 依序讀取本機 players.json、隨站 players.public.json、示範 players.example.json。舊示範快取會升級。保留自訂名單、頭像及成績，依字串 id 關聯。新增或調整正式玩家時同步檢查公開名單及圖片路徑大小寫。
-- 僅正式 01–06、08–13 的白底 PNG 與精簡名單隨站發布。原圖、07、頭像總覽、完整人物故事、玩家資料包、Word、PPT 與題庫維持排除。發布請使用 Git 追蹤檔案，避免整個本機資料夾直接上傳。
+- 僅正式 01–06、08–13 的白底 PNG 與精簡名單隨站發布。原圖、07、頭像總覽、完整人物故事、玩家資料包、Word、PPT 與私人題庫備份維持排除。發布請使用 Git 追蹤檔案，避免整個本機資料夾直接上傳。
 - js/game-engine.js 管理步驟、陣容、倒數與計分。人數依 js/games-data.js 的 teamCount、teamSize 和 mode 檢查。重分組前確認清除當次分數，已入帳結果保留到明確覆寫為止。
 - js/app.js 和 js/storage.js 以同一筆 IndexedDB 交易保存關卡結果及個人分數。實測請用隔離的瀏覽器，避免改動活動成績。
 - CSS 位於 css/styles.css。必測手機直橫向、平板、桌機、短螢幕的浮層與底部觸控範圍。
