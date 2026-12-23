@@ -27,11 +27,10 @@
 
 ## GAME 04 維護
 
-- js/game04.js 管理 session.memory。流程為 clock → enter → reveal，同分再走 bonus → judge，最後進入 result。回大廳暫停計時，重新整理依 until 恢復。回到分隊調整會清除本局進度。
-- 分數由 scores 依兩隊答案與已公布格數重算，回看不重複加分。加賽只決定排名。js/game-engine.js 在正賽同分時採用 memoryWinner，0、1 表示隊伍索引，-1 表示平手。memoryReady 檢查答案、裁決與處罰狀態，js/app.js 將 memoryReport 寫入本關結果。
-- js/album04.js 負責管理、驗證、備份與列印。自訂相簿使用 IndexedDB 的 memory-album-04-v1，獨立於遊戲進度。相簿版本不符時須回分隊重開。修改內建題序時請同步更新預設版本 sample-1，避免續玩時套用新答案。
-- js/memories04.js 依代號記錄日期、圖格及故事。css/game04.css 與列印樣式共用 assets/game04/album.png 的 4 × 3 圖格。A–J 和 X 各有一段同名 MP3，另有 intro、bonus、end 三段。替換示範內容時同步核對圖格、印刷卡及旁白。
-- 示範正解為 D B H F A J E I C G，X 在 H 與 F 之間。驗收時可讓其中一隊交換首兩張，應為 8 比 10。再讓兩隊都填 A 到 J，應為 1 比 1，可測加賽與人工裁決。
+- js/game04.js 管理 session.memory（15 張正賽＋三戰兩勝延長賽）。流程為 clock → enter（15 格）→ reveal（1–15 格）→ 平手或復仇戰進 bonus（X1–X5，30 秒倒數，先拿 2 勝勝出，同對同錯不計勝場）→ result。
+- js/memories04.js 與 assets/game04/cards/（20 張正式 JPG）對應 4.友情排序.pptx；js/album04.js 使用 IndexedDB 的 memory-album-04-v2（預設版本 official-15-v1），支援 15＋5 張管理、備份與列印 35 張卡。
+- assets/game04/ 含 15 張卡片、5 張延長賽（X1–X5）與 intro/bonus/end 共 23 段曉臻旁白，開場規則於 assets/audio/voice/game-04.mp3。
+- 正式正解順序：D B J A Z G R C P F V W Q E K；延長賽 X1（A–Z）、X2（P–F）、X3（V–W）、X4（W–Q）、X5（E–K）。
 
 ## GAME 03 維護
 

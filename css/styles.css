@@ -2737,7 +2737,12 @@ body.mode-eco .confetti-bit { animation: none; opacity: 0.3; }
   }
   .arena-live-grid {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr);
-    align-items: start;
+    align-items: stretch;
+  }
+  .arena-live-grid > .reactor-card {
+    position: relative;
+    top: auto;
+    justify-content: center;
   }
 }
 

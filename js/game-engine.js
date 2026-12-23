@@ -308,13 +308,13 @@ export function createGameEngine({
       e.rank = currentRank;
     });
 
-    const extra = isMemory() && session.memory?.phase === 'result' && session.memory.gaps[0] !== null
+    const extra = isMemory() && session.memory?.phase === 'result' && session.memory.ot?.active
       ? memoryWinner(session.memory) : null;
     if (extra === 0 || extra === 1) {
       if (entries[0].key !== session.teams[extra].id) entries.reverse();
       entries.forEach((e,i) => {
         e.rank = i+1;
-        e.scoreLabel = '正賽 '+e.rawScore+' 分 · 加賽'+(i?'敗':'勝');
+        e.scoreLabel = '正賽 '+e.rawScore+' / 15 分 · 延長賽'+(i?'敗':'勝');
       });
     }
     const arena = isArena() && session.arena ? arenaTotals(session.arena) : null;
