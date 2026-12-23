@@ -43,7 +43,7 @@ export const GAMES = [
     defaultParasiteSuggested: true,
     spanClass: 'span-7',
     darkCard: true,
-    bg: 'radial-gradient(120% 100% at 80% 24%, #15563B 0%, #092B1E 48%, #04130D 100%)'
+    bg: 'radial-gradient(120% 105% at 80% 22%, rgba(46, 152, 108, 0.78) 0%, rgba(26, 92, 66, 0.72) 52%, rgba(16, 54, 41, 0.76) 100%)'
   },
   {
     id: '02',
@@ -66,7 +66,7 @@ export const GAMES = [
     defaultParasiteSuggested: false,
     spanClass: 'span-5',
     darkCard: true,
-    bg: 'radial-gradient(115% 110% at 74% 24%, #9B1237 0%, #4E091A 52%, #1B0309 100%)'
+    bg: 'radial-gradient(115% 110% at 74% 22%, rgba(202, 62, 96, 0.78) 0%, rgba(128, 36, 62, 0.72) 54%, rgba(68, 20, 36, 0.76) 100%)'
   },
   {
     id: '03',
@@ -90,7 +90,7 @@ export const GAMES = [
     spanClass: 'span-4',
     darkCard: false,
     bg: 'linear-gradient(155deg, #FFFFFF 0%, #ECF6F1 58%, #D6EBE0 100%)',
-    darkBgOverride: 'radial-gradient(120% 100% at 80% 20%, #0E4D45 0%, #092624 55%, #061314 100%)'
+    darkBgOverride: 'radial-gradient(120% 100% at 80% 20%, rgba(44, 142, 134, 0.78) 0%, rgba(26, 86, 84, 0.72) 56%, rgba(18, 52, 54, 0.76) 100%)'
   },
   {
     id: '04',
@@ -115,7 +115,7 @@ export const GAMES = [
     spanClass: 'span-4',
     darkCard: false,
     bg: 'linear-gradient(155deg, #FFFFFF 0%, #FAF5EE 56%, #EFE2D2 100%)',
-    darkBgOverride: 'radial-gradient(120% 100% at 80% 20%, #3E2D1E 0%, #1F1812 58%, #110E0C 100%)'
+    darkBgOverride: 'radial-gradient(120% 100% at 80% 20%, rgba(162, 118, 76, 0.78) 0%, rgba(102, 74, 48, 0.72) 56%, rgba(56, 41, 28, 0.76) 100%)'
   },
   {
     id: '05',
@@ -138,7 +138,7 @@ export const GAMES = [
     defaultParasiteSuggested: false,
     spanClass: 'span-4',
     darkCard: true,
-    bg: 'radial-gradient(115% 110% at 76% 24%, #3D1F63 0%, #1B102E 54%, #0B0614 100%)'
+    bg: 'radial-gradient(115% 110% at 76% 22%, rgba(126, 86, 182, 0.78) 0%, rgba(74, 50, 118, 0.72) 54%, rgba(40, 28, 68, 0.76) 100%)'
   },
   {
     id: '06',
@@ -162,6 +162,6 @@ export const GAMES = [
     defaultParasiteSuggested: false,
     spanClass: 'span-12',
     darkCard: true,
-    bg: 'radial-gradient(92% 130% at 76% 50%, #1C395E 0%, #0C1A2B 54%, #050B14 100%)'
+    bg: 'radial-gradient(110% 120% at 76% 32%, rgba(72, 132, 194, 0.78) 0%, rgba(42, 80, 126, 0.72) 54%, rgba(24, 46, 76, 0.76) 100%)'
   }
 ];

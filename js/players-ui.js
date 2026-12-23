@@ -106,6 +106,36 @@ export function createPlayersController({ getState, setState, onPlayersUpdated, 
   const gridEl = document.getElementById('playersGrid');
   const statsEl = document.getElementById('rosterStats');
   const modalEl = document.getElementById('playerModal');
+  const prevBtn = document.getElementById('btnPlayersPrev');
+  const nextBtn = document.getElementById('btnPlayersNext');
+
+  // Horizontal carousel arrows + desktop mouse-wheel glide for tablet/desktop
+  function updateCarouselArrows() {
+    if (!gridEl || !prevBtn || !nextBtn) return;
+    const maxScroll = gridEl.scrollWidth - gridEl.clientWidth;
+    const hasOverflow = maxScroll > 8;
+    prevBtn.style.display = hasOverflow ? 'flex' : 'none';
+    nextBtn.style.display = hasOverflow ? 'flex' : 'none';
+    prevBtn.disabled = gridEl.scrollLeft <= 6;
+    nextBtn.disabled = gridEl.scrollLeft >= maxScroll - 6;
+  }
+  prevBtn?.addEventListener('click', () => {
+    gridEl.scrollBy({ left: -Math.max(280, gridEl.clientWidth * 0.72), behavior: 'smooth' });
+  });
+  nextBtn?.addEventListener('click', () => {
+    gridEl.scrollBy({ left: Math.max(280, gridEl.clientWidth * 0.72), behavior: 'smooth' });
+  });
+  gridEl?.addEventListener('scroll', updateCarouselArrows, { passive: true });
+  gridEl?.addEventListener('wheel', (e) => {
+    if (window.innerWidth >= 768 && Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+      const maxScroll = gridEl.scrollWidth - gridEl.clientWidth;
+      if (maxScroll > 8) {
+        e.preventDefault();
+        gridEl.scrollLeft += e.deltaY;
+      }
+    }
+  }, { passive: false });
+  window.addEventListener('resize', updateCarouselArrows);
 
   const mHero = document.getElementById('pmHero');
   const mWatermark = document.getElementById('pmWatermark');
@@ -235,6 +265,7 @@ export function createPlayersController({ getState, setState, onPlayersUpdated, 
     gridEl.querySelectorAll('[data-player-id]').forEach(card => {
       card.addEventListener('click', () => openEditModal(card.dataset.playerId));
     });
+    requestAnimationFrame(updateCarouselArrows);
   }
 
   function openEditModal(id) {

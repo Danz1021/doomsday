@@ -105,6 +105,7 @@ function toggleFullscreen() {
 // ==================== VIEW NAVIGATION ====================
 function switchView(nextView) {
   state.view = nextView;
+  document.body.classList.toggle('on-lobby', nextView === 'lobby');
   document.getElementById('viewLobby').classList.toggle('is-active', nextView === 'lobby');
   document.getElementById('viewPlayers').classList.toggle('is-active', nextView === 'players');
   document.getElementById('viewGameStage').classList.toggle('is-active', nextView === 'game');
@@ -112,6 +113,9 @@ function switchView(nextView) {
   document.getElementById('dockPlayersBtn').classList.toggle('is-current', nextView === 'players');
   document.querySelector('.dock-wrap').style.display = nextView === 'game' ? 'none' : 'flex';
   window.scrollTo({ top: 0, behavior: 'smooth' });
+  if (nextView === 'players') {
+    requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
+  }
   if (nextView === 'lobby' && state.ecoMode) {
     requestAnimationFrame(() => renderStaticAll());
   }
@@ -738,6 +742,29 @@ async function boot() {
     },
     showToast
   });
+
+  // Lobby Blurred Memory Photo Slideshow (6 photos, smooth crossfade)
+  const bgSlides = Array.from(document.querySelectorAll('#lobbyBgSlideshow .lobby-bg-slide'));
+  if (bgSlides.length === 2) {
+    const bgUrls = [1, 2, 3, 4, 5, 6].map(n => `./assets/bg/bg-${n}.jpg`);
+    let bgIdx = 0;
+    let activeLayer = 0;
+    setInterval(() => {
+      if (document.hidden || state.view !== 'lobby' || state.ecoMode) return;
+      const nextIdx = (bgIdx + 1) % bgUrls.length;
+      const nextUrl = bgUrls[nextIdx];
+      const pre = new Image();
+      pre.onload = () => {
+        const nextLayer = 1 - activeLayer;
+        bgSlides[nextLayer].style.backgroundImage = `url('${nextUrl}')`;
+        bgSlides[nextLayer].classList.add('is-active');
+        bgSlides[activeLayer].classList.remove('is-active');
+        activeLayer = nextLayer;
+        bgIdx = nextIdx;
+      };
+      pre.src = nextUrl;
+    }, 7000);
+  }
 
   applyTheme(state.theme);
   renderDockAndProgress();

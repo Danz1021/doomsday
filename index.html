@@ -16,7 +16,12 @@
   <link rel="stylesheet" href="./css/game06.css" />
   <link rel="stylesheet" href="./css/standings.css" />
 </head>
-<body class="mode-dark">
+<body class="mode-dark on-lobby">
+  <div id="lobbyBgSlideshow" class="lobby-bg-slideshow" aria-hidden="true">
+    <div class="lobby-bg-slide is-active" style="background-image:url('./assets/bg/bg-1.jpg');"></div>
+    <div class="lobby-bg-slide"></div>
+    <div class="lobby-bg-veil"></div>
+  </div>
   <canvas id="snowCanvas" aria-hidden="true"></canvas>
 
   <!-- Global Top Nav -->
@@ -153,7 +158,11 @@
       </div>
 
       <div id="rosterStats" class="roster-stats-bar"></div>
-      <div id="playersGrid" class="players-grid"></div>
+      <div class="players-carousel-wrap">
+        <button id="btnPlayersPrev" type="button" class="carousel-nav-btn is-prev" aria-label="向左滑動成員" title="往左看更多成員">‹</button>
+        <div id="playersGrid" class="players-grid"></div>
+        <button id="btnPlayersNext" type="button" class="carousel-nav-btn is-next" aria-label="向右滑動成員" title="往右看更多成員">›</button>
+      </div>
     </section>
 
     <!-- ==================== VIEW 3: SHARED GAME STAGE ENGINE ==================== -->
