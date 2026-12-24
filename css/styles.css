@@ -3341,3 +3341,155 @@ button { touch-action: manipulation; }
   .podium-score-pill { flex-wrap: wrap; justify-content: center; }
   .podium-score-pill > * { white-space: nowrap; }
 }
+
+/* ==================== LIVE QR COMPANION MODAL ==================== */
+.live-qr-pill {
+  gap: 7px;
+}
+
+.live-sync-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: #F59E0B;
+  box-shadow: 0 0 8px rgba(245, 158, 11, 0.55);
+  flex-shrink: 0;
+  transition: background-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+.live-sync-dot.is-online {
+  background: #30D158;
+  box-shadow: 0 0 10px rgba(48, 209, 88, 0.72);
+}
+
+.live-sync-dot.is-offline {
+  background: #8E8E93;
+  box-shadow: none;
+}
+
+.live-qr-sheet {
+  max-width: 460px;
+}
+
+.live-qr-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 22px 24px 16px;
+  border-bottom: 1px solid var(--ap-nav-border);
+}
+
+.live-qr-eyebrow {
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  color: var(--ap-gold);
+}
+
+.live-qr-title {
+  margin: 4px 0 0;
+  font-size: 22px;
+  line-height: 1.25;
+}
+
+.live-qr-sub {
+  margin: 6px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--ap-muted);
+}
+
+.live-qr-body {
+  padding: 20px 24px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.live-qr-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 18px;
+  border-radius: 22px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--ap-nav-border);
+}
+
+.live-qr-svg-wrap {
+  width: 220px;
+  height: 220px;
+  padding: 12px;
+  border-radius: 20px;
+  background: #FFFFFF;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.28);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.live-qr-svg-wrap svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.live-qr-code-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.live-qr-code-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ap-muted);
+}
+
+.live-qr-room-code {
+  font-size: 18px;
+  letter-spacing: 0.14em;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(245, 208, 122, 0.16);
+  color: var(--ap-gold);
+}
+
+.live-qr-status-pill {
+  font-size: 12px;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--ap-muted);
+}
+
+.live-qr-status-pill.is-online {
+  background: rgba(48, 209, 88, 0.18);
+  color: #6EE7B7;
+}
+
+.live-qr-status-pill.is-offline {
+  background: rgba(255, 69, 58, 0.16);
+  color: #FCA5A5;
+}
+
+.live-qr-url-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.live-qr-url-input {
+  font-size: 12px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+.live-qr-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}

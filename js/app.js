@@ -22,6 +22,14 @@ import {
 import { createAudioController } from './audio.js';
 import { createVoiceController } from './sfx-voice.js';
 import { createGameEngine } from './game-engine.js';
+import {
+  getSavedRoomId,
+  generateRoomCode,
+  saveRoomId,
+  buildPlayerJoinUrl,
+  publishLiveBoard,
+  resetLiveRoom
+} from './live-sync.js';
 
 const state = {
   view: 'lobby', // 'lobby' | 'players'
@@ -475,7 +483,8 @@ function animateLoop(now) {
   if (document.hidden) return;
 
   const isInteracting = dragging || (now - lastInteractionTime < 1200);
-  const playerModalOpen = document.getElementById('playerModal')?.classList.contains('is-open');
+  const playerModalOpen = document.getElementById('playerModal')?.classList.contains('is-open')
+    || document.getElementById('liveQrModal')?.classList.contains('is-open');
 
   // 省電模式下僅於拖曳 3D 彈窗時短暫運行，停手即停止迴圈
   if (state.ecoMode) {
@@ -540,12 +549,74 @@ async function boot() {
   state.playersSource = rosterRes.source;
   state.gameState = gameState;
 
+  // ==================== LIVE QR & FIREBASE SYNC ====================
+  let liveRoomId = getSavedRoomId();
+  let liveOnline = false;
+
+  function updateLiveStatusUi(statusText, mode) {
+    const dot = document.getElementById('liveSyncDot');
+    const pill = document.getElementById('liveQrStatusPill');
+    if (dot) {
+      dot.classList.toggle('is-online', mode === 'online');
+      dot.classList.toggle('is-offline', mode === 'offline');
+    }
+    if (pill) {
+      pill.textContent = statusText;
+      pill.classList.toggle('is-online', mode === 'online');
+      pill.classList.toggle('is-offline', mode === 'offline');
+    }
+  }
+
+  function renderLiveQrModalContent() {
+    const url = buildPlayerJoinUrl(liveRoomId);
+    const codeEl = document.getElementById('liveQrRoomCode');
+    const inputEl = document.getElementById('liveQrUrlInput');
+    const svgWrap = document.getElementById('liveQrSvgWrap');
+    if (codeEl) codeEl.textContent = liveRoomId;
+    if (inputEl) inputEl.value = url;
+    if (svgWrap) {
+      if (typeof window.qrcode === 'function') {
+        const qr = window.qrcode(0, 'M');
+        qr.addData(url);
+        qr.make();
+        svgWrap.innerHTML = qr.createSvgTag({ scalable: true, margin: 2 });
+      } else {
+        svgWrap.textContent = url;
+      }
+    }
+  }
+
+  async function syncLiveBoard(announce = false) {
+    updateLiveStatusUi('同步中…', 'syncing');
+    const ok = await publishLiveBoard(liveRoomId, state.players, state.gameState);
+    liveOnline = ok;
+    if (ok) {
+      updateLiveStatusUi('即時連線中', 'online');
+      if (announce) showToast(`已同步最新分數到房間 ${liveRoomId}`);
+    } else {
+      updateLiveStatusUi('離線模式', 'offline');
+      if (announce) showToast('目前無法連上雲端，已維持本機正常運作');
+    }
+    return ok;
+  }
+
+  function openLiveQrModal() {
+    renderLiveQrModalContent();
+    document.getElementById('liveQrModal')?.classList.add('is-open');
+    syncLiveBoard(false);
+  }
+
+  function closeLiveQrModal() {
+    document.getElementById('liveQrModal')?.classList.remove('is-open');
+  }
+
   const playersCtrl = createPlayersController({
     getState: () => state,
     setState: (patch) => Object.assign(state, patch),
     onPlayersUpdated: () => {
       playersCtrl.render();
       renderDockAndProgress();
+      syncLiveBoard(false);
     },
     showToast
   });
@@ -673,6 +744,8 @@ async function boot() {
 
   gameEngine = createGameEngine({
     getState: () => state,
+    getRoomId: () => liveRoomId,
+    openLiveQrModal,
     voiceCtrl,
     music: audioCtrl,
     onSaveSession: async (gameId, sessionData) => {
@@ -732,6 +805,7 @@ async function boot() {
       playersCtrl.render();
       renderLobbyGrid();
       renderDockAndProgress();
+      syncLiveBoard(false);
       switchView('lobby');
       showToast(`GAME ${gameId} 已完成結算並寫入個人積分！`);
     },
@@ -786,6 +860,38 @@ async function boot() {
   document.getElementById('btnEcoToggle').addEventListener('click', () => {
     applyEcoMode(!state.ecoMode, true);
   });
+  document.getElementById('btnLiveQr')?.addEventListener('click', openLiveQrModal);
+  document.getElementById('liveQrCloseBtn')?.addEventListener('click', closeLiveQrModal);
+  document.getElementById('liveQrModal')?.addEventListener('click', (e) => {
+    if (e.target.id === 'liveQrModal') closeLiveQrModal();
+  });
+  document.getElementById('btnCopyJoinUrl')?.addEventListener('click', async () => {
+    const url = buildPlayerJoinUrl(liveRoomId);
+    try {
+      await navigator.clipboard.writeText(url);
+      showToast('已複製手機連線連結！');
+    } catch {
+      const inp = document.getElementById('liveQrUrlInput');
+      inp?.select();
+      document.execCommand?.('copy');
+      showToast('已複製手機連線連結！');
+    }
+  });
+  document.getElementById('btnForceSyncLive')?.addEventListener('click', () => {
+    syncLiveBoard(true);
+  });
+  document.getElementById('btnNewLiveRoom')?.addEventListener('click', async () => {
+    if (!confirm('要開一個全新房間代碼嗎？原本舊房間的 QR 連結會失效。')) return;
+    liveRoomId = saveRoomId(generateRoomCode());
+    renderLiveQrModalContent();
+    updateLiveStatusUi('建立中…', 'syncing');
+    const ok = await resetLiveRoom(liveRoomId, state.players, state.gameState);
+    updateLiveStatusUi(ok ? '即時連線中' : '離線模式', ok ? 'online' : 'offline');
+    showToast(ok ? `已開啟新房間 ${liveRoomId}！` : '已切換房間代碼（目前離線）');
+  });
+
+  // 啟動時自動同步一次目前分數與名單到雲端房間（失敗時靜默降級為本機模式）
+  syncLiveBoard(false);
   document.getElementById('btnThemeToggle').addEventListener('click', () => {
     applyTheme(state.theme === 'light' ? 'dark' : 'light');
   });

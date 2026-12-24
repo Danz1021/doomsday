@@ -251,3 +251,27 @@
  .f5-burst{width:21dvh}
  .f5-stage[data-phase=identity] p{font-size:13px;margin:5px auto}
 }
+
+.f5-live-pill{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  flex-wrap:wrap;
+  gap:6px;
+  margin:8px auto 2px;
+  padding:7px 14px;
+  border-radius:999px;
+  background:rgba(131,231,255,0.12);
+  border:1px solid rgba(131,231,255,0.32);
+  color:#dcf8ff;
+  font-size:14px;
+  font-weight:700;
+}
+.f5-live-pill strong{color:#71ffdc;font-variant-numeric:tabular-nums}
+.f5 button.f5-auto-btn{
+  color:#072219;
+  background:linear-gradient(125deg,#a7f3d0,#34d399 65%,#6ee7b7);
+  border-color:#6ee7b7;
+  font-weight:900;
+  box-shadow:0 4px 18px rgba(52,211,153,0.3);
+}

@@ -76,6 +76,8 @@ function getPointsForRank(scoringType, rank, isTie) {
 
 export function createGameEngine({
   getState,
+  getRoomId,
+  openLiveQrModal,
   voiceCtrl,
   music,
   onSaveSession,
@@ -1322,7 +1324,7 @@ export function createGameEngine({
       if (session.step === 4) return;
     }
     if (isSnow() && [1,4].includes(session.step)) {
-      bindSnow(rootEl,session,{players:getState().players,voice:voiceCtrl,music,save:persist,finish:()=>goToStep(5),toast:showToast})
+      bindSnow(rootEl,session,{players:getState().players,roomId:getRoomId?.(),openQr:openLiveQrModal,voice:voiceCtrl,music,save:persist,finish:()=>goToStep(5),toast:showToast})
         .catch(()=>showToast('雪人載入失敗，請檢查相片與裝置儲存空間'));
       if (session.step === 4) return;
     }

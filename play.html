@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>2026 聖誕跨年 · 手機即時互動</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./css/play.css" />
+</head>
+<body>
+  <div class="play-bg" aria-hidden="true"></div>
+
+  <header class="play-header">
+    <div class="play-brand">
+      <span id="playLiveDot" class="play-live-dot" aria-hidden="true"></span>
+      <div>
+        <div class="play-title">2026 聖誕跨年挑戰</div>
+        <div id="playRoomBadge" class="play-sub">連線中…</div>
+      </div>
+    </div>
+    <button id="playMeBtn" type="button" class="play-me-chip" hidden>
+      <span id="playMeAvatar" class="play-me-avatar"></span>
+      <span id="playMeName">選擇身分</span>
+    </button>
+  </header>
+
+  <main class="play-main">
+    <!-- Room Code Entry (if ?room= missing) -->
+    <section id="roomJoinCard" class="play-card" hidden>
+      <div class="play-kicker">JOIN PARTY ROOM</div>
+      <h1 class="play-h1">輸入房間代碼</h1>
+      <p class="play-desc">請掃描大螢幕上的 QR Code，或手動輸入主持人畫面上的房間代碼。</p>
+      <form id="roomJoinForm" class="play-join-form">
+        <input id="roomCodeInput" class="play-input" type="text" maxlength="20" placeholder="例如：NYE7K3P" autocomplete="off" required />
+        <button type="submit" class="play-btn-primary">進入房間</button>
+      </form>
+    </section>
+
+    <!-- Loading / Waiting Room -->
+    <section id="loadingCard" class="play-card play-center">
+      <div class="play-spinner" aria-hidden="true"></div>
+      <h2 id="loadingTitle" class="play-h2">正在連線到跨年派對房間…</h2>
+      <p id="loadingSub" class="play-desc">請稍候，正在讀取 12 位玩家最新戰績。</p>
+    </section>
+
+    <!-- Identity Picker -->
+    <section id="identityView" class="play-card" hidden>
+      <div class="play-kicker">PLAYER IDENTITY</div>
+      <h1 class="play-h1">請問你是哪一位？</h1>
+      <p class="play-desc">點選你的頭像即可登入，系統會標記你的即時排名並綁定 GAME 05 考卷。</p>
+      <div id="identityGrid" class="identity-grid"></div>
+    </section>
+
+    <!-- Main Companion Tabs -->
+    <section id="companionView" hidden>
+      <nav class="play-tabs" role="tablist" aria-label="功能切換">
+        <button id="tabBoard" type="button" class="play-tab is-active" role="tab" aria-selected="true">
+          <span>🏆 即時排行榜</span>
+        </button>
+        <button id="tabExam" type="button" class="play-tab" role="tab" aria-selected="false">
+          <span>⛄ 眼神考卷</span>
+          <span id="examLiveTag" class="play-tab-badge" hidden>開放中</span>
+        </button>
+      </nav>
+
+      <!-- Tab 1: Live Standings -->
+      <div id="panelBoard" class="play-panel">
+        <div class="board-summary">
+          <span id="boardProgressText">進度 0 / 6 關</span>
+          <span id="boardUpdatedText" class="board-updated">即時同步</span>
+        </div>
+        <div id="boardList" class="board-list"></div>
+      </div>
+
+      <!-- Tab 2: GAME 05 Mobile Exam -->
+      <div id="panelExam" class="play-panel" hidden>
+        <div id="examContent"></div>
+      </div>
+    </section>
+  </main>
+
+  <div id="playToast" class="play-toast" role="status" aria-live="polite"></div>
+
+  <script type="module" src="./js/play.js"></script>
+</body>
+</html>

@@ -2,6 +2,21 @@ import {esc,num,figure,loadDeck,lockSnow,manageSnow,cropEye,voiceKey} from './sn
 import {ranking,targets,eligible,assign,complete} from './snow-score.js';
 import {SFX} from './sfx-voice.js';
 import {getAvatarSrc} from './players-ui.js';
+import {
+  publishGame05State,
+  clearGame05Submissions,
+  subscribeGame05Submissions,
+  fetchGame05Submissions
+} from './live-sync.js';
+
+function shuffleNames(arr){
+  const a=[...arr];
+  for(let i=a.length-1;i>0;i--){
+    const j=Math.floor(Math.random()*(i+1));
+    [a[i],a[j]]=[a[j],a[i]];
+  }
+  return a;
+}
 
 const button=(id,t,style='',off=false)=>`<button type="button" data-f="${id}" class="${style}" ${off?'disabled':''}>${t}</button>`;
 const go=(id,t,off)=>button(id,t,'primary',off);
@@ -19,7 +34,7 @@ export function pauseSnow(s){
 export function snowView(){
   return '<div class="f5 f5-stage">載入雪人中…</div><div id="f5-count" class="ge-ready-overlay"><div class="ge-ready-num"></div></div>';
 }
-export async function bindSnow(root,s,{players,voice,music,save,finish,toast}){
+export async function bindSnow(root,s,{players,roomId,openQr,voice,music,save,finish,toast}){
   if(s.step===1){
     const actions=root.querySelector('.stage-cta-bar');
     actions.insertAdjacentHTML('afterbegin',button('manage','⛄ 雪人管理中心','stage-ghost-btn'));
@@ -31,9 +46,10 @@ export async function bindSnow(root,s,{players,voice,music,save,finish,toast}){
   }
   const box=root.querySelector('.f5-stage');
   let timer,cancel,utter,restore=false,exited=false;
+  let subs={},unsubSubs=null;
   function quiet(){voice.stop();if(utter){utter=null;window.speechSynthesis?.cancel()}}
   function resume(){if(restore&&!music.getState().isPlaying)music.play();restore=false}
-  dispose=()=>{exited=true;clearInterval(timer);cancel?.();quiet();resume()};
+  dispose=()=>{exited=true;clearInterval(timer);cancel?.();unsubSubs?.();unsubSubs=null;quiet();resume()};
   const deck=await loadDeck(players);
   if(exited||!box.isConnected)return;
   const cards=deck.cards;
@@ -53,6 +69,38 @@ export async function bindSnow(root,s,{players,voice,music,save,finish,toast}){
   if(exited||!box.isConnected)return;
   const snow=i=>figure(eyes[i],i);
   const missed=()=>ranking(q,false).filter(r=>r.missed);
+  const submittedIds=()=>ids.filter(id=>subs[id]&&subs[id].answers);
+  const ensureChoices=()=>{
+    if(!Array.isArray(q.choices)||q.choices.length!==cards.length){
+      q.choices=shuffleNames(cards.map(c=>c.name));
+    }
+    return q.choices;
+  };
+  const subPillHtml=()=>{
+    if(!roomId)return '';
+    const list=submittedIds();
+    const names=list.length?`（${list.map(id=>name(id)).join('、')}）`:'';
+    return `<div class="f5-live-pill" id="f5LivePill">📱 手機已交卷：<strong>${list.length} / ${ids.length}</strong> 人${names}</div>`;
+  };
+  function updateSubBadge(){
+    const el=box.querySelector('#f5LivePill');
+    if(el){
+      const list=submittedIds();
+      const names=list.length?`（${list.map(id=>name(id)).join('、')}）`:'';
+      el.innerHTML=`📱 手機已交卷：<strong>${list.length} / ${ids.length}</strong> 人${names}`;
+    }
+    const autoBtn=box.querySelector('button[data-f="autograde"]');
+    if(autoBtn){
+      const list=submittedIds();
+      autoBtn.textContent=`⚡ 套用手機交卷自動批改（${list.length} / ${ids.length} 份）`;
+    }
+  }
+  if(roomId){
+    unsubSubs=subscribeGame05Submissions(roomId,(data)=>{
+      subs=data||{};
+      if(!exited&&box.isConnected)updateSubBadge();
+    });
+  }
   function speak(){
     quiet();
     if(q.muted)return;
@@ -71,15 +119,15 @@ export async function bindSnow(root,s,{players,voice,music,save,finish,toast}){
     const mode=q.mode;
     const tabs=['timer','all','one'].map((v,k)=>button(v,['計時','全覽','放大'][k],mode===v?'sel':''));
     const toggle=q.until?go('pause','暫停'):go('start',q.started?'繼續':'3 · 2 · 1　GO');
-    const controls=bar(toggle,button('reset','重設','',!q.started),button('finish','提前收卷','',!q.started));
+    const controls=bar(toggle,button('reset','重設','',!q.started),button('finish','提前收卷','',!q.started),...(openQr?[button('qr','📱 連線 QR')]:[]));
     if(mode==='timer')return `<div class="f5-split"><div class="f5-hero">${snow(0).replace(/<img class="f5-eyes"[^>]*>/,'<i class="f5-lens"></i>').replace('<b>01</b>','<b>?</b>')}</div>
       <div>${label('CASE 05　 /　 雪夜偵查')}<h2>一個眼神就把你電暈</h2>
-      ${clock()}<p>${!q.started?(deck.locked?'編號已鎖定':'首次開賽自動鎖定編號')+' · 15 題，請獨立作答':q.until?'觀察雙眼，寫下對應的人名':'已暫停'}</p>
-      ${controls+bar(...tabs)}</div></div>`;
+      ${clock()}<p>${!q.started?(deck.locked?'編號已鎖定':'首次開賽自動鎖定編號')+' · 15 題，請獨立作答':q.until?'觀察雙眼，在手機或紙本寫下對應人名':'已暫停'}</p>
+      ${subPillHtml()}${controls+bar(...tabs)}</div></div>`;
     return `<div class="f5-race"><header>${clock()+bar(...tabs)}</header>
       ${mode==='all'?`<div class="f5-grid">${eyes.map((_,i)=>button('zoom'+i,snow(i))).join('')}</div>`:
       `<div class="f5-zoom">${button('prev','‹ 上一題')+snow(q.i)+button('next','下一題 ›')}</div><img class="f5-strip" alt="眼睛特寫" src="${eyes[q.i]}">`}
-      ${controls}</div>`;
+      ${subPillHtml()}${controls}</div>`;
   }
   function grade(){
     const row=q.rows[q.i]||[],c=cards[q.i];
@@ -122,7 +170,12 @@ export async function bindSnow(root,s,{players,voice,music,save,finish,toast}){
     const c=cards[q.i],tag=label('SNOW FILE　 /　 '+num(q.i)+' OF 15');
     switch(q.phase){
       case 'clock':return race();
-      case 'collect':return `${label('TIME UP　 /　 00:00')}<h2>停筆，請繳交考卷</h2><p>收齊後再揭曉身分，姓名或可辨認的暱稱皆可。空白、多人或答錯均扣 1 分。</p>${go('clue','已收齊 · 開始揭曉')+tools()}`;
+      case 'collect':{
+        const subCount=submittedIds().length;
+        const autoBtn=roomId?button('autograde',`⚡ 套用手機交卷自動批改（${subCount} / ${ids.length} 份）`,'f5-auto-btn'):'';
+        const quickReview=complete(q)?button('review','📋 直接查看成績核對總表'):'';
+        return `${label('TIME UP　 /　 00:00')}<h2>停筆，請繳交考卷</h2><p>收齊後再揭曉身分，姓名或可辨認的暱稱皆可。空白、多人或答錯均扣 1 分。</p>${subPillHtml()}${bar(autoBtn,go('clue','已收齊 · 開始揭曉'),quickReview)}${tools()}`;
+      }
       case 'clue':return `<div class="f5-split">${snow(q.i)}<div>${tag}<h2>這雙眼睛屬於誰？</h2><img class="f5-strip" alt="雙眼" src="${eyes[q.i]}">${bar(button('last','上一題','',!q.i),go('identity','揭曉真面目'))}</div></div>`;
       case 'identity':return `<div class="f5-split ${c.id?'':'guest'}"><div class="f5-burst"><img src="${c.src}" alt="">${snow(q.i)}${Array.from({length:16},(_,i)=>`<i style="--a:${i*22.5}deg"></i>`).join('')}</div>
         <div>${tag}<h2>${c.id?'':'✦ 隱藏人物 · '}${esc(c.name)}</h2><strong>${esc(c.title)}</strong><p>${esc(c.story)}</p>${bar(button('clue','回看線索'),go('grade','登記答對者'))+tools()}</div></div>`;
@@ -162,6 +215,7 @@ export async function bindSnow(root,s,{players,voice,music,save,finish,toast}){
   }
   function end(){
     clearInterval(timer);q.until=null;q.seconds=0;q.i=0;
+    if(roomId)publishGame05State(roomId,{status:'locked',until:null,choices:ensureChoices(),version:deck.version});
     SFX.timeUp();phase('collect');
   }
   function tick(){
@@ -176,6 +230,7 @@ export async function bindSnow(root,s,{players,voice,music,save,finish,toast}){
   }
   function run(){
     cancel=null;q.started=true;q.until=Date.now()+q.seconds*1000;
+    if(roomId)publishGame05State(roomId,{status:'open',until:q.until,choices:ensureChoices(),version:deck.version});
     paint();timer=setInterval(tick,200);
   }
   let busy=false;
@@ -192,6 +247,35 @@ export async function bindSnow(root,s,{players,voice,music,save,finish,toast}){
     if(a==='stop')return quiet();
     if(a==='replay')return speak();
     if(a==='mute'){quiet();q.muted=!q.muted;return paint()}
+    if(a==='qr'){openQr?.();return}
+    if(a==='autograde'){
+      busy=true;
+      try{
+        if(roomId){
+          const latest=await fetchGame05Submissions(roomId);
+          if(latest)subs=latest;
+        }
+        const list=submittedIds();
+        if(!list.length){
+          toast('目前尚未收到手機交卷，請確認朋友已送出或改用手動登記');
+          return;
+        }
+        cards.forEach((c,idx)=>{
+          const expected=String(c.name||'').trim().toLowerCase();
+          q.rows[idx]=ids.filter(pid=>{
+            const sheet=subs[pid]?.answers;
+            if(!sheet)return false;
+            const raw=sheet[idx]??sheet[String(idx)]??'';
+            return String(raw).trim().toLowerCase()===expected;
+          });
+        });
+        save();
+        SFX.correct();
+        toast(`⚡ 已自動批改 ${list.length} 份手機考卷！逐題揭曉時已預先勾選答對者，也可直接查看總表。`);
+        paint();
+      }finally{busy=false}
+      return;
+    }
     if(q.phase==='clock'){
       if(a==='start'){
         if(q.started)return run();
@@ -210,7 +294,16 @@ export async function bindSnow(root,s,{players,voice,music,save,finish,toast}){
         clearInterval(timer);voice.stop();
         q.seconds=a==='reset'?180:left(q);q.until=null;
         if(!q.seconds)return end();
-        if(a==='reset')q.started=false;
+        if(a==='reset'){
+          q.started=false;
+          q.choices=null;
+          if(roomId){
+            publishGame05State(roomId,{status:'idle',until:null,choices:[],version:deck.version});
+            clearGame05Submissions(roomId);
+          }
+        }else if(roomId){
+          publishGame05State(roomId,{status:'open',until:null,choices:ensureChoices(),version:deck.version});
+        }
       }
       if(['timer','all','one'].includes(a))q.mode=a;
       if(a.startsWith('zoom')){q.mode='one';q.i=+a.slice(4)}

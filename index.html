@@ -61,6 +61,11 @@
           </div>
         </div>
 
+        <button id="btnLiveQr" type="button" class="music-pill live-qr-pill" title="開啟手機連線 QR Code">
+          <span id="liveSyncDot" class="live-sync-dot" aria-hidden="true"></span>
+          <span>手機連線 QR</span>
+        </button>
+
         <div class="nav-pill desktop-only">
           <span style="color: var(--ap-muted);">進度</span>
           <span id="navProgressNum" style="font-variant-numeric: tabular-nums;">0 / 6</span>
@@ -305,8 +310,46 @@
     </div>
   </div>
 
+  <!-- Live Mobile Companion QR Modal -->
+  <div id="liveQrModal" class="modal-backdrop">
+    <div class="modal-sheet live-qr-sheet">
+      <div class="live-qr-head">
+        <div>
+          <div class="display-num live-qr-eyebrow">LIVE COMPANION · 2026 NYE</div>
+          <h3 class="display-title live-qr-title">手機掃碼即時互動</h3>
+          <p class="live-qr-sub">朋友掃描 QR 即可即時查看 12 人總分排名，並在 GAME 05 用手機作答自動批改。</p>
+        </div>
+        <button id="liveQrCloseBtn" type="button" class="modal-close-btn" aria-label="關閉">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+
+      <div class="live-qr-body">
+        <div class="live-qr-card">
+          <div id="liveQrSvgWrap" class="live-qr-svg-wrap" aria-label="手機連線 QR Code"></div>
+          <div class="live-qr-code-row">
+            <span class="live-qr-code-label">房間代碼</span>
+            <strong id="liveQrRoomCode" class="display-num live-qr-room-code">------</strong>
+            <span id="liveQrStatusPill" class="live-qr-status-pill">連線中…</span>
+          </div>
+        </div>
+
+        <div class="live-qr-url-box">
+          <input id="liveQrUrlInput" class="field-input live-qr-url-input" type="text" readonly aria-label="手機連線網址" />
+          <button id="btnCopyJoinUrl" type="button" class="ap-btn ap-btn-primary" style="flex-shrink:0;">複製連結</button>
+        </div>
+
+        <div class="live-qr-actions">
+          <button id="btnForceSyncLive" type="button" class="ap-btn">🔄 立即同步最新分數</button>
+          <button id="btnNewLiveRoom" type="button" class="ap-btn">🆕 開新房間</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
+  <script src="./vendor/qrcode.js"></script>
   <script type="module" src="./js/app.js"></script>
 </body>
 </html>
