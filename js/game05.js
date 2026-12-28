@@ -1,4 +1,4 @@
-import {esc,num,figure,loadDeck,lockSnow,manageSnow,cropEye,voiceKey} from './snow-deck.js';
+import {esc,num,figure,mysteryFigure,loadDeck,lockSnow,manageSnow,cropEye,voiceKey} from './snow-deck.js';
 import {ranking,targets,eligible,assign,complete} from './snow-score.js';
 import {SFX} from './sfx-voice.js';
 import {getAvatarSrc} from './players-ui.js';
@@ -59,10 +59,12 @@ export async function bindSnow(root,s,{players,roomId,openQr,voice,music,save,fi
   const name=id=>esc(player(id)?.name||'未指定');
   const avatar=id=>`<img src="${esc(getAvatarSrc(player(id)))}" alt="">`;
   if(missing.length){box.textContent='請返回任務簡報，在雪人管理中心為每位出戰者指定一題。缺少 '+missing.map(id=>player(id).name).join('、');return}
-  if(!s.snow)s.snow={ids,version:deck.version,key:cards.map(c=>c.id),phase:'clock',mode:'timer',seconds:180,until:null,
-    i:0,rows:Array(15).fill(null),muted:false,chefs:[],mix:[],penalty:null};
+  if(!s.snow||s.snow.version!==deck.version){
+    s.snow={ids,version:deck.version,key:cards.map(c=>c.id),phase:'clock',mode:'timer',seconds:300,until:null,
+      i:0,rows:Array(15).fill(null),muted:false,chefs:[],mix:[],penalty:null};
+  }
   const q=s.snow;
-  if(q.version!==deck.version||ids.length!==q.ids.length||ids.some(id=>!q.ids.includes(id))){
+  if(ids.length!==q.ids.length||ids.some(id=>!q.ids.includes(id))){
     box.textContent='題庫或名單已變更，請回到名單確認後重開。';return;
   }
   const eyes=await Promise.all(cards.map(cropEye));
@@ -72,7 +74,7 @@ export async function bindSnow(root,s,{players,roomId,openQr,voice,music,save,fi
   const submittedIds=()=>ids.filter(id=>subs[id]&&subs[id].answers);
   const ensureChoices=()=>{
     if(!Array.isArray(q.choices)||q.choices.length!==cards.length){
-      q.choices=shuffleNames(cards.map(c=>c.name));
+      q.choices=shuffleNames(cards.map(c=>c.label||c.name));
     }
     return q.choices;
   };
@@ -120,18 +122,18 @@ export async function bindSnow(root,s,{players,roomId,openQr,voice,music,save,fi
     const tabs=['timer','all','one'].map((v,k)=>button(v,['計時','全覽','放大'][k],mode===v?'sel':''));
     const toggle=q.until?go('pause','暫停'):go('start',q.started?'繼續':'3 · 2 · 1　GO');
     const controls=bar(toggle,button('reset','重設','',!q.started),button('finish','提前收卷','',!q.started),...(openQr?[button('qr','📱 連線 QR')]:[]));
-    if(mode==='timer')return `<div class="f5-split"><div class="f5-hero">${snow(0).replace(/<img class="f5-eyes"[^>]*>/,'<i class="f5-lens"></i>').replace('<b>01</b>','<b>?</b>')}</div>
-      <div>${label('CASE 05　 /　 雪夜偵查')}<h2>一個眼神就把你電暈</h2>
-      ${clock()}<p>${!q.started?(deck.locked?'編號已鎖定':'首次開賽自動鎖定編號')+' · 15 題，請獨立作答':q.until?'觀察雙眼，在手機或紙本寫下對應人名':'已暫停'}</p>
+    if(mode==='timer')return `<div class="f5-split"><div class="f5-hero">${mysteryFigure()}</div>
+      <div>${label('CASE 05　 /　 雪夜偵查 · 限時 5 分鐘')}<h2>一個眼神就把你電暈</h2>
+      ${clock()}<p>${!q.started?'15 隻正式雪人已就緒 · 限時 5 分鐘獨立作答':q.until?'觀察大螢幕雪人雙眼，在手機或紙本寫下對應人名':'已暫停'}</p>
       ${subPillHtml()}${controls+bar(...tabs)}</div></div>`;
     return `<div class="f5-race"><header>${clock()+bar(...tabs)}</header>
       ${mode==='all'?`<div class="f5-grid">${eyes.map((_,i)=>button('zoom'+i,snow(i))).join('')}</div>`:
-      `<div class="f5-zoom">${button('prev','‹ 上一題')+snow(q.i)+button('next','下一題 ›')}</div><img class="f5-strip" alt="眼睛特寫" src="${eyes[q.i]}">`}
+      `<div class="f5-zoom">${button('prev','‹ 上一題')+snow(q.i)+button('next','下一題 ›')}</div>`}
       ${subPillHtml()}${controls}</div>`;
   }
   function grade(){
     const row=q.rows[q.i]||[],c=cards[q.i];
-    return `<header>${label('登記答對者　 /　 '+num(q.i)+' · '+esc(c.name))}<strong>${row.length} / ${ids.length}</strong></header>
+    return `<header>${label('登記答對者　 /　 '+num(q.i)+' · '+esc(c.label||c.name))}<strong>${row.length} / ${ids.length}</strong></header>
       ${bar(button('allright','全對'),button('none','全錯'),button('invert','反選'),button('identity','回看身分'))}
       <div class="f5-players">${ids.map((id,j)=>button('pick'+j,avatar(id)+'<span>'+name(id)+'</span><b>'+(row.includes(id)?'✓':'×')+'</b>',row.includes(id)?'good':'bad')).join('')}</div>
       ${bar(button('last','上一題','',!q.i),go('record',q.edit?'返回總表':q.i===14?'核對總表':'確認並看下一題',!q.rows[q.i]))}`;
@@ -176,9 +178,9 @@ export async function bindSnow(root,s,{players,roomId,openQr,voice,music,save,fi
         const quickReview=complete(q)?button('review','📋 直接查看成績核對總表'):'';
         return `${label('TIME UP　 /　 00:00')}<h2>停筆，請繳交考卷</h2><p>收齊後再揭曉身分，姓名或可辨認的暱稱皆可。空白、多人或答錯均扣 1 分。</p>${subPillHtml()}${bar(autoBtn,go('clue','已收齊 · 開始揭曉'),quickReview)}${tools()}`;
       }
-      case 'clue':return `<div class="f5-split">${snow(q.i)}<div>${tag}<h2>這雙眼睛屬於誰？</h2><img class="f5-strip" alt="雙眼" src="${eyes[q.i]}">${bar(button('last','上一題','',!q.i),go('identity','揭曉真面目'))}</div></div>`;
-      case 'identity':return `<div class="f5-split ${c.id?'':'guest'}"><div class="f5-burst"><img src="${c.src}" alt="">${snow(q.i)}${Array.from({length:16},(_,i)=>`<i style="--a:${i*22.5}deg"></i>`).join('')}</div>
-        <div>${tag}<h2>${c.id?'':'✦ 隱藏人物 · '}${esc(c.name)}</h2><strong>${esc(c.title)}</strong><p>${esc(c.story)}</p>${bar(button('clue','回看線索'),go('grade','登記答對者'))+tools()}</div></div>`;
+      case 'clue':return `<div class="f5-split">${snow(q.i)}<div>${tag}<h2>${num(q.i)} 號雪人<br>這雙眼睛屬於誰？</h2><p>人沒到，眼睛到！有些朋友今晚沒來，但他們的眼睛就藏在雪人裡。</p>${bar(button('last','上一題','',!q.i),go('identity','🎬 播放動態影片揭曉'))}</div></div>`;
+      case 'identity':return `<div class="f5-split ${c.id?'':'guest'}"><div class="f5-video-wrap"><video class="f5-reveal-video" src="${esc(c.video)}" poster="${esc(c.cardImg)}" autoplay playsinline controls></video></div>
+        <div>${tag}<h2>${c.id?'':'✦ 隱藏人物 · '}${esc(c.label||c.name)}</h2><strong>${esc(c.title)}</strong><p>${esc(c.story)}</p>${bar(button('clue','回看雪人'),button('replayVid','↺ 重播影片'),go('grade','登記答對者'))}</div></div>`;
       case 'grade':return grade();
       case 'review':return review();
       case 'basic':case 'final':return board(q.phase==='final');
@@ -248,6 +250,11 @@ export async function bindSnow(root,s,{players,roomId,openQr,voice,music,save,fi
     if(a==='replay')return speak();
     if(a==='mute'){quiet();q.muted=!q.muted;return paint()}
     if(a==='qr'){openQr?.();return}
+    if(a==='replayVid'){
+      const v=box.querySelector('.f5-reveal-video');
+      if(v){v.currentTime=0;v.play().catch(()=>{})}
+      return;
+    }
     if(a==='autograde'){
       busy=true;
       try{
@@ -261,12 +268,12 @@ export async function bindSnow(root,s,{players,roomId,openQr,voice,music,save,fi
           return;
         }
         cards.forEach((c,idx)=>{
-          const expected=String(c.name||'').trim().toLowerCase();
+          const valid=[c.label,c.name].filter(Boolean).map(v=>String(v).trim().toLowerCase());
           q.rows[idx]=ids.filter(pid=>{
             const sheet=subs[pid]?.answers;
             if(!sheet)return false;
             const raw=sheet[idx]??sheet[String(idx)]??'';
-            return String(raw).trim().toLowerCase()===expected;
+            return valid.includes(String(raw).trim().toLowerCase());
           });
         });
         save();
@@ -292,7 +299,7 @@ export async function bindSnow(root,s,{players,roomId,openQr,voice,music,save,fi
       if(a==='pause'||a==='reset'){
         if(a==='reset'&&!confirm('確定重新計時？'))return;
         clearInterval(timer);voice.stop();
-        q.seconds=a==='reset'?180:left(q);q.until=null;
+        q.seconds=a==='reset'?300:left(q);q.until=null;
         if(!q.seconds)return end();
         if(a==='reset'){
           q.started=false;

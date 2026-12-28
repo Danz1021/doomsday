@@ -275,3 +275,92 @@
   font-weight:900;
   box-shadow:0 4px 18px rgba(52,211,153,0.3);
 }
+
+/* Official Static Snowman Cards & Dynamic Reveal Video */
+.f5-photo-card{
+  container-type:normal;
+  width:100%;
+  aspect-ratio:2/3;
+  background:#ffffff;
+  border-radius:16px;
+  padding:4px;
+  overflow:hidden;
+  box-shadow:0 10px 26px rgba(0,0,0,0.36);
+}
+.f5-photo-card .f5-card-img{
+  width:100%;
+  height:100%;
+  object-fit:contain;
+  display:block;
+}
+.f5-split>.f5-photo-card{
+  width:min(100%,320px);
+  max-height:min(54vh,460px);
+}
+.f5-grid .f5-photo-card{
+  width:100%;
+  border-radius:10px;
+  padding:2px;
+  box-shadow:none;
+}
+.f5-zoom .f5-photo-card{
+  width:min(72vw,310px);
+  max-height:min(56vh,460px);
+  margin:auto;
+}
+.f5-video-wrap{
+  width:100%;
+  max-width:380px;
+  margin:auto;
+  border-radius:20px;
+  overflow:hidden;
+  background:#050b1d;
+  border:3px solid var(--ice);
+  box-shadow:0 0 42px rgba(131,231,255,0.4);
+}
+.f5-split.guest .f5-video-wrap{
+  border-color:var(--gold);
+  box-shadow:0 0 48px rgba(255,218,128,0.48);
+}
+.f5-reveal-video{
+  display:block;
+  width:100%;
+  max-height:min(56vh,480px);
+  object-fit:contain;
+  background:#050b1d;
+}
+.f5-deck-preview{
+  display:grid;
+  grid-template-columns:repeat(5,minmax(0,1fr));
+  gap:10px;
+  margin:14px 0;
+}
+.f5-deck-item{
+  background:rgba(255,255,255,0.06);
+  border:1px solid var(--edge);
+  border-radius:12px;
+  padding:6px;
+  display:flex;
+  flex-direction:column;
+  gap:6px;
+}
+.f5-deck-item.is-guest{
+  border-color:var(--gold);
+  background:rgba(255,218,128,0.12);
+}
+.f5-deck-item img{
+  width:100%;
+  aspect-ratio:2/3;
+  object-fit:contain;
+  background:#fff;
+  border-radius:8px;
+}
+.f5-deck-item small{
+  display:block;
+  font-size:12px;
+  color:var(--fog);
+}
+@media(max-width:720px){
+  .f5-deck-preview{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .f5-video-wrap{max-width:min(76vw,300px)}
+}

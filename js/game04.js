@@ -18,11 +18,26 @@ const valid = row => Array.isArray(row) && row.length === MAIN_COUNT && new Set(
 const remaining = m => m.until ? Math.max(0, Math.ceil((m.until - Date.now()) / 1000)) : m.seconds;
 const otRemaining = ot => ot.timerUntil ? Math.max(0, Math.ceil((ot.timerUntil - Date.now()) / 1000)) : ot.timerSec;
 
+function shuffleBonus() {
+  const a = [...bonusCodes];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function otCode(ot) {
+  const deck = Array.isArray(ot?.order) && ot.order.length === bonusCodes.length ? ot.order : bonusCodes;
+  return deck[Math.min(ot?.idx || 0, deck.length - 1)];
+}
+
 function createOt() {
   return {
     active: false,
     mode: 'tie', // 'tie' | 'revenge'
-    idx: 0, // 0..4 (X1..X5)
+    order: shuffleBonus(), // randomized X1..X5 order without replacement
+    idx: 0, // 0..4
     wins: [0, 0],
     history: [], // [{ code, slot, gaps:[a,b], point: 0|1|null }]
     timerSec: OT_SECONDS,
@@ -202,7 +217,7 @@ function draw(s, players, album) {
 
   if (m.phase === 'bonus') {
     const ot = m.ot;
-    const bId = bonusCodes[Math.min(ot.idx, bonusCodes.length - 1)];
+    const bId = otCode(ot);
     const c = get(bId);
     const slot = bonusSlotFor(cards, m.key, bId);
     const shown = ot.step === 'reveal';
@@ -334,7 +349,7 @@ export async function bindMemory(root, s, { players, voice, save, finish, toast 
     else if (m.phase === 'result') id = 'end';
     else if (m.phase === 'reveal') id = m.key[m.index];
     else if (m.phase === 'bonus') {
-      id = m.ot.step === 'reveal' ? bonusCodes[Math.min(m.ot.idx, bonusCodes.length - 1)] : 'bonus';
+      id = m.ot.step === 'reveal' ? otCode(m.ot) : 'bonus';
     }
     if (!id) return;
     const card = album.cards.find(c => c.id === id);
@@ -495,7 +510,7 @@ export async function bindMemory(root, s, { players, voice, save, finish, toast 
       if (a === 'showX' && !ot.gaps.includes(null)) {
         clearInterval(otTimer);
         ot.timerUntil = null;
-        const bId = bonusCodes[Math.min(ot.idx, bonusCodes.length - 1)];
+        const bId = otCode(ot);
         const slot = bonusSlotFor(album.cards, m.key, bId);
         const [ok0, ok1] = ot.gaps.map(g => g === slot);
         const point = ok0 !== ok1 ? (ok0 ? 0 : 1) : null;
