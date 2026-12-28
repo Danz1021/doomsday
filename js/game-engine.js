@@ -1320,7 +1320,7 @@ export function createGameEngine({
     document.getElementById('geNextStep')?.addEventListener('click', () => goToStep(session.step + 1));
 
     if (isMemory() && [1,4].includes(session.step)) {
-      bindMemory(rootEl,session,{players:getState().players,voice:voiceCtrl,save:persist,finish:()=>goToStep(5),toast:showToast});
+      bindMemory(rootEl,session,{players:getState().players,roomId:getRoomId?.(),openQr:openLiveQrModal,voice:voiceCtrl,save:persist,finish:()=>goToStep(5),toast:showToast});
       if (session.step === 4) return;
     }
     if (isSnow() && [1,4].includes(session.step)) {

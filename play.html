@@ -57,11 +57,15 @@
     <section id="companionView" hidden>
       <nav class="play-tabs" role="tablist" aria-label="功能切換">
         <button id="tabBoard" type="button" class="play-tab is-active" role="tab" aria-selected="true">
-          <span>🏆 即時排行榜</span>
+          <span>🏆 排行榜</span>
         </button>
         <button id="tabExam" type="button" class="play-tab" role="tab" aria-selected="false">
-          <span>⛄ 眼神考卷</span>
+          <span>📝 作答</span>
           <span id="examLiveTag" class="play-tab-badge" hidden>開放中</span>
+        </button>
+        <button id="tabParty" type="button" class="play-tab" role="tab" aria-selected="false">
+          <span>🍻 續攤</span>
+          <span id="partyLiveTag" class="play-tab-badge" hidden>進行中</span>
         </button>
       </nav>
 
@@ -77,6 +81,11 @@
       <!-- Tab 2: GAME 05 Mobile Exam -->
       <div id="panelExam" class="play-panel" hidden>
         <div id="examContent"></div>
+      </div>
+
+      <!-- Tab 3: After-Party Mini-Games -->
+      <div id="panelParty" class="play-panel" hidden>
+        <div id="partyContent"></div>
       </div>
     </section>
   </main>

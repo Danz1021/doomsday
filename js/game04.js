@@ -2,12 +2,17 @@ import { codes, bonusCodes, demo, original, escapeHTML as esc, photo, loadAlbum,
 import { SFX } from './sfx-voice.js';
 import { renderSceneToCanvas } from './three-stage.js';
 import { getAvatarSrc } from './players-ui.js';
+import {
+  publishGame04State,
+  clearGame04Submissions,
+  subscribeGame04Submissions
+} from './live-sync.js';
 
 const MAIN_COUNT = codes.length; // 15
 const OT_SECONDS = 30;
 const OT_WINS_NEEDED = 2;
 
-let timer, otTimer, cancelGo, speaking, active;
+let timer, otTimer, cancelGo, speaking, active, unsub04;
 const two = n => String(n).padStart(2, '0');
 const clock = sec => two(Math.floor(sec / 60)) + ':' + two(sec % 60);
 const btn = (a, text, disabled = false, style = '') =>
@@ -133,6 +138,8 @@ export function stopMemory() {
   clearInterval(otTimer);
   cancelGo?.();
   cancelGo = null;
+  unsub04?.();
+  unsub04 = null;
   silence();
 }
 
@@ -167,7 +174,7 @@ function bonusSlotFor(albumCards, mainKey, bonusId) {
   return combined.findIndex(c => c.id === bonusId);
 }
 
-function draw(s, players, album) {
+function draw(s, players, album, liveSubs = {}, hasRoom = false) {
   const { cards } = album, m = s.memory, teams = s.teams;
   const title = tag('GAME 04　 /　 ' + demo(cards));
   const name = i => esc(teams[i]?.name || `隊伍 ${i + 1}`);
@@ -189,8 +196,24 @@ function draw(s, players, album) {
 
   if (m.phase === 'enter') {
     const row = m.answers[m.team], complete = m.answers.every(valid);
+    const mainSubs = liveSubs?.main || {};
+    const subCount = [0, 1].filter(i => valid(mainSubs[`team_${i}`]?.order)).length;
+    const liveBar = hasRoom ? `
+      <div class="m4-live-bar">
+        <span>📱 隊長手機交卷：${[0, 1].map(i => {
+          const sub = mainSubs[`team_${i}`];
+          const ok = valid(sub?.order);
+          return `<b>${name(i)} ${ok ? `✅ 已交卷${sub.byName ? `（${esc(sub.byName)}）` : ''}` : '⏳ 等待中'}</b>`;
+        }).join(' · ')}</span>
+        <div class="m4-live-btns">
+          ${btn('applySub', `⚡ 套用手機交卷（${subCount}/2 隊）`, subCount === 0, 'm4-auto-btn')}
+          ${btn('qr', '📱 連線 QR')}
+        </div>
+      </div>
+    ` : '';
     return `${title}<h2>登記兩隊的 15 張時間線</h2>
-      <p>桌面照片保持原位。由最早（01）到最近（15）依序點擊代號，點兩個已填格子可交換位置。</p>
+      <p>桌面照片保持原位。由兩隊隊長用手機送出 15 張排序，或由主持人依序點選代碼（點兩個已填格子可交換）。</p>
+      ${liveBar}
       ${m.answers.map((list, i) => `<div class="m4-answer ${i === m.team ? 'current' : ''}">
         ${btn('team' + i, `${name(i)}　${list.length} / ${MAIN_COUNT}`, false, 'team')}
         <div class="m4-slots m4-slots-15">${codes.map((_, j) => btn('slot' + i + '-' + j, `<small>${two(j + 1)}</small>${list[j] || '·'}`, false, i === m.team && m.swap === j ? 'chosen' : '')).join('')}</div></div>`).join('')}
@@ -261,12 +284,27 @@ function draw(s, players, album) {
         <div class="m4-row">${gold('otWin0', name(0) + ' 勝') + gold('otWin1', name(1) + ' 勝') + btn('otTie', '平手')}</div>`;
     }
 
+    const bonusSubs = liveSubs?.[`bonus_${ot.idx}`] || {};
+    const bonusSubCount = [0, 1].filter(i => Number.isInteger(bonusSubs[`team_${i}`]?.gap)).length;
+    const bonusLiveBar = (hasRoom && !shown) ? `
+      <div class="m4-live-bar">
+        <span>📱 隊長秘密選位：${[0, 1].map(i => {
+          const ok = Number.isInteger(bonusSubs[`team_${i}`]?.gap);
+          return `<b>${name(i)} ${ok ? '✅ 已鎖定' : '⏳ 思考中'}</b>`;
+        }).join(' · ')}</span>
+        <div class="m4-live-btns">
+          ${btn('applyBonusSub', `⚡ 套用手機選位（${bonusSubCount}/2 隊）`, bonusSubCount === 0, 'm4-auto-btn')}
+        </div>
+      </div>
+    ` : '';
+
     return `
       <div class="m4-ot-bar">
         <span>${name(0)} <b>${ot.wins[0]}</b> 勝</span>
         <span class="m4-ot-mid">三戰兩勝（先拿 2 勝）· 第 ${ot.idx + 1} / ${bonusCodes.length} 題</span>
         <span>${name(1)} <b>${ot.wins[1]}</b> 勝</span>
       </div>
+      ${bonusLiveBar}
       <div class="m4-frame extra ${shown ? 'judged' : 'picking'}">
         <div>
           ${albumPanel(m, c, `OVERTIME #${ot.idx + 1}`)}
@@ -317,7 +355,7 @@ export function memoryView() {
   return '<div class="m4">正在載入相簿…</div><div id="m4Ready" class="ge-ready-overlay"><div class="ge-ready-num"></div></div>';
 }
 
-export async function bindMemory(root, s, { players, voice, save, finish, toast }) {
+export async function bindMemory(root, s, { players, roomId, openQr, voice, save, finish, toast }) {
   if (s.step === 1) {
     const bar = root.querySelector('.stage-cta-bar');
     bar.insertAdjacentHTML('afterbegin', btn('manage', '▣ 回憶管理', false, 'stage-ghost-btn'));
@@ -327,6 +365,7 @@ export async function bindMemory(root, s, { players, voice, save, finish, toast 
   initMemory(s);
   const box = root.querySelector('.m4'), m = s.memory;
   active = box;
+  let liveSubs = {};
   const live = () => active === box && box.isConnected;
   let album;
   try { album = await loadAlbum(); } catch { box.textContent = '無法載入相簿，請返回第一步檢查。'; return; }
@@ -338,6 +377,38 @@ export async function bindMemory(root, s, { players, voice, save, finish, toast 
   const mainOrdered = ordered(album.cards.filter(c => !c.bonus)).map(c => c.id);
   m.version = album.version;
   m.key = mainOrdered;
+
+  function syncGame04Cloud() {
+    if (!roomId) return;
+    const status = m.phase === 'clock'
+      ? 'clock'
+      : m.phase === 'enter'
+        ? 'enter'
+        : m.phase === 'bonus'
+          ? 'bonus'
+          : 'locked';
+    publishGame04State(roomId, {
+      status,
+      teams: s.teams.map(t => ({ id: t.id, name: t.name, color: t.color, memberIds: [...t.memberIds] })),
+      codes: [...codes],
+      bonus: m.phase === 'bonus' ? {
+        otIdx: m.ot.idx,
+        code: otCode(m.ot),
+        step: m.ot.step,
+        key: [...m.key]
+      } : null
+    });
+  }
+
+  unsub04?.();
+  if (roomId) {
+    unsub04 = subscribeGame04Submissions(roomId, (data) => {
+      liveSubs = data || {};
+      if (live() && (m.phase === 'enter' || (m.phase === 'bonus' && m.ot.step === 'pick'))) {
+        box.innerHTML = draw(s, players, album, liveSubs, Boolean(roomId));
+      }
+    });
+  }
 
   function stop() { silence(); voice.stop(); }
 
@@ -364,7 +435,8 @@ export async function bindMemory(root, s, { players, voice, save, finish, toast 
   function refresh() {
     scores(m).forEach((v, i) => { s.teams[i].rawScore = v; });
     save();
-    box.innerHTML = draw(s, players, album);
+    syncGame04Cloud();
+    box.innerHTML = draw(s, players, album, liveSubs, Boolean(roomId));
     const canvas = box.querySelector('canvas');
     if (canvas) requestAnimationFrame(() => { if (canvas.isConnected) renderSceneToCanvas('04', canvas, false, 0.5); });
   }
@@ -426,6 +498,37 @@ export async function bindMemory(root, s, { players, voice, save, finish, toast 
     if (a === 'mute') { m.muted = !m.muted; stop(); return refresh(); }
     if (a === 'stop') return stop();
     if (a === 'replay') return play();
+    if (a === 'qr') { openQr?.(); return; }
+    if (a === 'applySub') {
+      const mainSubs = liveSubs?.main || {};
+      let applied = 0;
+      [0, 1].forEach(i => {
+        const ord = mainSubs[`team_${i}`]?.order;
+        if (valid(ord)) {
+          m.answers[i] = [...ord];
+          applied++;
+        }
+      });
+      if (!applied) return toast('目前尚未收到任何隊伍的完整 15 題交卷');
+      SFX.correct();
+      toast(`⚡ 已套用 ${applied} 隊的手機交卷答案！`);
+      return refresh();
+    }
+    if (a === 'applyBonusSub') {
+      const bSubs = liveSubs?.[`bonus_${m.ot.idx}`] || {};
+      let applied = 0;
+      [0, 1].forEach(i => {
+        const g = bSubs[`team_${i}`]?.gap;
+        if (Number.isInteger(g) && g >= 1 && g < MAIN_COUNT) {
+          m.ot.gaps[i] = g;
+          applied++;
+        }
+      });
+      if (!applied) return toast('尚未收到隊長手機選位');
+      SFX.correct();
+      toast(`⚡ 已秘密帶入 ${applied} 隊的延長賽選位！`);
+      return refresh();
+    }
 
     if (m.phase === 'clock') {
       if (a === 'start') {
@@ -436,7 +539,10 @@ export async function bindMemory(root, s, { players, voice, save, finish, toast 
       if (a === 'finish') { if (confirm('確定停止排序，登記兩隊 15 張答案？')) expire(); return; }
       if (a === 'reset' && !confirm('回到五分鐘重新計時？')) return;
       clearInterval(timer);
-      if (a === 'reset') m.started = false;
+      if (a === 'reset') {
+        m.started = false;
+        if (roomId) clearGame04Submissions(roomId);
+      }
       m.seconds = a === 'reset' ? 300 : remaining(m); m.until = null;
       if (!m.seconds) return expire();
     } else if (m.phase === 'enter') {

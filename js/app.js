@@ -22,6 +22,7 @@ import {
 import { createAudioController } from './audio.js';
 import { createVoiceController } from './sfx-voice.js';
 import { createGameEngine } from './game-engine.js';
+import { createPartyController } from './party-games.js';
 import {
   getSavedRoomId,
   generateRoomCode,
@@ -111,16 +112,25 @@ function toggleFullscreen() {
 }
 
 // ==================== VIEW NAVIGATION ====================
+let partyCtrl = null;
 function switchView(nextView) {
+  if (state.view === 'party' && nextView !== 'party') {
+    partyCtrl?.close?.();
+  }
   state.view = nextView;
   document.body.classList.toggle('on-lobby', nextView === 'lobby');
   document.getElementById('viewLobby').classList.toggle('is-active', nextView === 'lobby');
   document.getElementById('viewPlayers').classList.toggle('is-active', nextView === 'players');
   document.getElementById('viewGameStage').classList.toggle('is-active', nextView === 'game');
+  document.getElementById('viewParty')?.classList.toggle('is-active', nextView === 'party');
   document.getElementById('dockLobbyBtn').classList.toggle('is-current', nextView === 'lobby');
   document.getElementById('dockPlayersBtn').classList.toggle('is-current', nextView === 'players');
+  document.getElementById('dockPartyBtn')?.classList.toggle('is-current', nextView === 'party');
   document.querySelector('.dock-wrap').style.display = nextView === 'game' ? 'none' : 'flex';
   window.scrollTo({ top: 0, behavior: 'smooth' });
+  if (nextView === 'party') {
+    partyCtrl?.open?.();
+  }
   if (nextView === 'players') {
     requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
   }
@@ -844,10 +854,18 @@ async function boot() {
   renderDockAndProgress();
   playersCtrl.render();
 
+  partyCtrl = createPartyController({
+    getState: () => state,
+    getRoomId: () => liveRoomId,
+    openLiveQrModal,
+    showToast
+  });
+
   // Global bindings
   document.getElementById('btnBackLobby').addEventListener('click', () => switchView('lobby'));
   document.getElementById('dockLobbyBtn').addEventListener('click', () => switchView('lobby'));
   document.getElementById('dockPlayersBtn').addEventListener('click', () => switchView('players'));
+  document.getElementById('dockPartyBtn')?.addEventListener('click', () => switchView('party'));
   document.getElementById('dockLeaderboardBtn').addEventListener('click', () => {
     const remaining = GAMES.filter(g => !state.gameState.completedIds.includes(g.id)).length;
     if (remaining > 0) {

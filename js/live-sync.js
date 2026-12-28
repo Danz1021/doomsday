@@ -7,7 +7,8 @@ import {
   update,
   onValue,
   get,
-  remove
+  remove,
+  serverTimestamp
 } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js';
 import { GAMES } from './games-data.js';
 
@@ -212,6 +213,119 @@ export async function submitGame05Sheet(roomId, playerId, answers) {
   const db = getDb();
   await set(ref(db, `rooms/${roomId}/submissions05/${playerId}`), {
     answers, // { '0': 'Name', ..., '14': 'Name' }
+    submittedAt: Date.now()
+  });
+  return true;
+}
+
+// ==================== 續攤小遊戲同步（誰是臥底 / 數位眼色 Game） ====================
+export async function publishPartyState(roomId, partyState) {
+  try {
+    const db = getDb();
+    await set(ref(db, `rooms/${roomId}/party/state`), {
+      ...partyState,
+      updatedAt: Date.now()
+    });
+    return true;
+  } catch (err) {
+    console.warn('[live-sync] publishPartyState failed:', err?.message || err);
+    return false;
+  }
+}
+
+export async function clearPartyNode(roomId, subPath) {
+  try {
+    const db = getDb();
+    await remove(ref(db, `rooms/${roomId}/party/${subPath}`));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function subscribePartyNode(roomId, subPath, onData) {
+  try {
+    const db = getDb();
+    return onValue(ref(db, `rooms/${roomId}/party/${subPath}`), (snap) => {
+      onData(snap.val() || {});
+    }, (err) => {
+      console.warn('[live-sync] subscribePartyNode error:', err?.message || err);
+    });
+  } catch {
+    return () => {};
+  }
+}
+
+export async function submitUndercoverVote(roomId, roundId, voterId, targetId) {
+  const db = getDb();
+  await set(ref(db, `rooms/${roomId}/party/undercoverVotes/${roundId}/${voterId}`), {
+    targetId,
+    votedAt: serverTimestamp()
+  });
+  return true;
+}
+
+export async function pressNunchiButton(roomId, roundId, playerId) {
+  const db = getDb();
+  await set(ref(db, `rooms/${roomId}/party/nunchiPresses/${roundId}/${playerId}`), {
+    pressedAt: serverTimestamp()
+  });
+  return true;
+}
+
+// ==================== GAME 04 隊長手機交卷（正賽 15 格＋延長賽秘密選位） ====================
+export async function publishGame04State(roomId, payload) {
+  try {
+    const db = getDb();
+    await set(ref(db, `rooms/${roomId}/game04`), {
+      ...payload,
+      updatedAt: Date.now()
+    });
+    return true;
+  } catch (err) {
+    console.warn('[live-sync] publishGame04State failed:', err?.message || err);
+    return false;
+  }
+}
+
+export async function clearGame04Submissions(roomId) {
+  try {
+    const db = getDb();
+    await remove(ref(db, `rooms/${roomId}/submissions04`));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function subscribeGame04Submissions(roomId, onData) {
+  try {
+    const db = getDb();
+    return onValue(ref(db, `rooms/${roomId}/submissions04`), (snap) => {
+      onData(snap.val() || {});
+    }, (err) => {
+      console.warn('[live-sync] subscribeGame04Submissions error:', err?.message || err);
+    });
+  } catch {
+    return () => {};
+  }
+}
+
+export async function submitGame04Order(roomId, teamIdx, order, byName) {
+  const db = getDb();
+  await set(ref(db, `rooms/${roomId}/submissions04/main/team_${teamIdx}`), {
+    order,
+    byName: byName || '',
+    submittedAt: Date.now()
+  });
+  return true;
+}
+
+export async function submitGame04Bonus(roomId, otIdx, teamIdx, gap, byName) {
+  const db = getDb();
+  await set(ref(db, `rooms/${roomId}/submissions04/bonus_${otIdx}/team_${teamIdx}`), {
+    gap,
+    byName: byName || '',
     submittedAt: Date.now()
   });
   return true;

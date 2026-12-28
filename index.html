@@ -15,6 +15,7 @@
   <link rel="stylesheet" href="./css/game05.css" />
   <link rel="stylesheet" href="./css/game06.css" />
   <link rel="stylesheet" href="./css/standings.css" />
+  <link rel="stylesheet" href="./css/party-games.css" />
 </head>
 <body class="mode-dark on-lobby">
   <div id="lobbyBgSlideshow" class="lobby-bg-slideshow" aria-hidden="true">
@@ -174,6 +175,11 @@
     <section id="viewGameStage" class="view-panel">
       <div id="gameStageMount"></div>
     </section>
+
+    <!-- ==================== VIEW 4: AFTER-PARTY LIVE ARCADE ==================== -->
+    <section id="viewParty" class="view-panel">
+      <div id="partyStageMount"></div>
+    </section>
   </main>
 
   <!-- Floating iOS Liquid Glass Dock -->
@@ -196,6 +202,13 @@
       <button id="dockLeaderboardBtn" type="button" class="dock-btn">
         <span id="dockLockIcon"></span>
         <span id="dockLeaderboardLabel">總排行榜</span>
+      </button>
+
+      <span class="dock-divider"></span>
+
+      <button id="dockPartyBtn" type="button" class="dock-btn">
+        <span>🍻</span>
+        <span>續攤遊戲</span>
       </button>
     </div>
   </nav>

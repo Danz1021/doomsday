@@ -268,8 +268,8 @@ html, body {
 /* Tabs */
 .play-tabs {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 6px;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
   padding: 5px;
   border-radius: 18px;
   background: rgba(255, 255, 255, 0.06);
@@ -281,13 +281,14 @@ html, body {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  padding: 11px 10px;
+  gap: 4px;
+  padding: 10px 6px;
   border-radius: 13px;
   border: none;
   background: transparent;
   color: var(--muted);
-  font: 800 14px/1 inherit;
+  font: 800 13px/1 inherit;
+  white-space: nowrap;
   cursor: pointer;
   transition: background-color 0.2s ease, color 0.2s ease;
 }
@@ -299,12 +300,13 @@ html, body {
 }
 
 .play-tab-badge {
-  font-size: 10px;
+  font-size: 9px;
   font-weight: 900;
-  padding: 3px 7px;
+  padding: 2px 5px;
   border-radius: 999px;
   background: var(--green);
   color: #052e16;
+  white-space: nowrap;
 }
 
 /* Standings Board */
@@ -642,4 +644,199 @@ html, body {
 .play-toast.is-visible {
   opacity: 1;
   transform: translateX(-50%) translateY(0);
+}
+
+/* ==================== MOBILE AFTER-PARTY TAB ==================== */
+.party-word-card {
+  margin: 14px 0;
+  padding: 24px 16px;
+  border-radius: 20px;
+  border: 1px solid rgba(167, 139, 250, 0.4);
+  background: radial-gradient(ellipse at top, rgba(124, 58, 237, 0.28), rgba(14, 18, 42, 0.92));
+  text-align: center;
+  cursor: pointer;
+  user-select: none;
+}
+
+.party-word-text {
+  font-size: 32px;
+  font-weight: 900;
+  color: #fff;
+  margin: 10px 0 6px;
+  transition: filter 0.2s ease, opacity 0.2s ease;
+}
+
+.party-word-text.is-masked {
+  filter: blur(14px);
+  opacity: 0.45;
+}
+
+.party-vote-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+  margin-top: 12px;
+}
+
+.party-vote-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 11px 6px;
+  border-radius: 16px;
+  border: 1px solid var(--card-border);
+  background: rgba(255, 255, 255, 0.06);
+  color: #fff;
+  font: 700 13px/1.2 inherit;
+  cursor: pointer;
+}
+
+.party-vote-btn.is-picked {
+  border-color: var(--red);
+  background: rgba(225, 29, 72, 0.28);
+}
+
+.nunchi-btn-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 20px 0 10px;
+}
+
+.nunchi-big-btn {
+  width: min(74vw, 240px);
+  height: min(74vw, 240px);
+  border-radius: 999px;
+  border: 4px solid rgba(255, 255, 255, 0.35);
+  background: radial-gradient(circle at 35% 30%, #fb7185, #e11d48 62%, #881337);
+  color: #fff;
+  font: 900 28px/1.2 inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+  box-shadow: 0 0 42px rgba(225, 29, 72, 0.55), inset 0 6px 18px rgba(255, 255, 255, 0.28);
+  transition: transform 0.1s ease, box-shadow 0.2s ease;
+}
+
+.nunchi-big-btn:active {
+  transform: scale(0.94);
+}
+
+.nunchi-big-btn.is-pressed {
+  background: radial-gradient(circle at 35% 30%, #6ee7b7, #10b981 65%, #065f46);
+  box-shadow: 0 0 34px rgba(16, 185, 129, 0.5);
+  cursor: default;
+}
+
+.party-alert-clash {
+  border-color: rgba(255, 107, 107, 0.65);
+  background: radial-gradient(ellipse at top, rgba(225, 29, 72, 0.36), rgba(20, 10, 16, 0.92));
+}
+
+/* ==================== GAME 04 MOBILE CAPTAIN SHEET ==================== */
+.g4-team-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 900;
+  color: #fff;
+  margin-top: 6px;
+}
+
+.g4-slots {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+  margin: 14px 0;
+}
+
+.g4-slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 7px 4px;
+  border-radius: 12px;
+  border: 1px solid var(--card-border);
+  background: rgba(255, 255, 255, 0.06);
+  color: #fff;
+  font: 900 18px/1.1 inherit;
+  cursor: pointer;
+}
+
+.g4-slot small {
+  font-size: 10px;
+  color: var(--muted);
+  margin-bottom: 2px;
+}
+
+.g4-slot.is-swap {
+  border-color: var(--gold);
+  background: rgba(245, 208, 122, 0.24);
+}
+
+.g4-pad {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 7px;
+  margin: 12px 0;
+}
+
+.g4-key {
+  min-height: 44px;
+  border-radius: 12px;
+  border: 1px solid rgba(245, 208, 122, 0.35);
+  background: rgba(245, 208, 122, 0.14);
+  color: #fff;
+  font: 900 18px/1 inherit;
+  cursor: pointer;
+}
+
+.g4-key:disabled {
+  opacity: 0.28;
+  cursor: default;
+}
+
+.g4-tools {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.g4-tool-btn {
+  padding: 10px;
+  border-radius: 12px;
+  border: 1px solid var(--card-border);
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+  font: 700 13px/1 inherit;
+  cursor: pointer;
+}
+
+.g4-gaps {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 14px 0;
+}
+
+.g4-gap-btn {
+  padding: 12px 8px;
+  border-radius: 13px;
+  border: 1px solid var(--card-border);
+  background: rgba(255, 255, 255, 0.06);
+  color: #fff;
+  font: 800 15px/1.2 inherit;
+  cursor: pointer;
+}
+
+.g4-gap-btn.is-picked {
+  border-color: var(--gold);
+  background: rgba(245, 208, 122, 0.26);
+  color: var(--gold);
 }

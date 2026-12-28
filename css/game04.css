@@ -162,3 +162,26 @@ img.m4-photo{background:#0b1917;border-radius:4px}
  .m4-frame:not(.extra) figcaption{margin:0}
 }
 @media(min-width:721px){.m4-people>div{width:12%}}
+
+.m4-live-bar{
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  margin:10px auto 14px;
+  padding:10px 16px;
+  border-radius:16px;
+  background:rgba(245,208,122,0.12);
+  border:1px solid rgba(245,208,122,0.34);
+  font-size:14px;
+  color:#fff8e6;
+}
+.m4-live-bar b{color:#f5d07a}
+.m4-live-btns{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.m4 button.m4-auto-btn{
+  background:linear-gradient(125deg,#a7f3d0,#34d399 65%,#6ee7b7);
+  color:#052e16;
+  border-color:#6ee7b7;
+  font-weight:900;
+}
