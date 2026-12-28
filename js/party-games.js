@@ -22,6 +22,18 @@ const UNDERCOVER_WORDS = [
   ['洗澡', '泡湯'], ['自拍', '合照'], ['加班', '熬夜'], ['紅包', '年終獎金']
 ];
 
+// 命運懲罰輪盤 8 格設定（支援 幸運空杯跳過 / 悲劇大杯 DOUBLE ×2）
+const WHEEL_SLICES = [
+  { id: 'lucky1',  label: '幸運空杯',   short: '🍀 幸運空杯',   type: 'lucky',  cups: 0,   color: '#10B981', desc: '奇蹟發生！這回合直接跳過免喝！' },
+  { id: 'half',    label: '罰喝半杯',   short: '🍺 半杯',       type: 'drink',  cups: 0.5, color: '#D97706', desc: '小酌怡情，乾掉半杯！' },
+  { id: 'one1',    label: '罰喝 1 杯',  short: '🍻 1 杯',       type: 'drink',  cups: 1,   color: '#E11D48', desc: '基本消費，乾掉 1 杯！' },
+  { id: 'double',  label: '悲劇大杯 ×2', short: '💥 悲劇大杯',   type: 'double', cups: 0,   color: '#9333EA', desc: 'DOUBLE 啟動！杯數加倍，請馬上再轉一次！' },
+  { id: 'two',     label: '罰喝 2 杯',  short: '🥃 2 杯',       type: 'drink',  cups: 2,   color: '#B91C1C', desc: '兄弟情深，豪氣乾掉 2 杯！' },
+  { id: 'lucky2',  label: '幸運空杯',   short: '🍀 幸運空杯',   type: 'lucky',  cups: 0,   color: '#0D9488', desc: '天選之人！本輪安全跳過免喝！' },
+  { id: 'onehalf', label: '罰喝 1.5 杯', short: '🥃 1.5 杯',    type: 'drink',  cups: 1.5, color: '#EA580C', desc: '誠意滿滿，喝 1.5 杯！' },
+  { id: 'one2',    label: '罰喝 1 杯',  short: '🍻 1 杯',       type: 'drink',  cups: 1,   color: '#2563EB', desc: '暖暖身子，順順喝完 1 杯！' }
+];
+
 function esc(str) {
   return String(str ?? '')
     .replace(/&/g, '&amp;')
@@ -42,10 +54,11 @@ function shuffle(arr) {
 export function createPartyController({ getState, getRoomId, openLiveQrModal, showToast }) {
   const mountEl = document.getElementById('partyStageMount');
 
-  let activeMode = 'hub'; // 'hub' | 'undercover' | 'nunchi'
+  let activeMode = 'hub'; // 'hub' | 'undercover' | 'nunchi' | 'wheel'
   let unsubVotes = null;
   let unsubPresses = null;
   let usedWordIndices = new Set();
+  let wheelRaf = null;
 
   // Undercover local state
   const uc = {
@@ -76,9 +89,21 @@ export function createPartyController({ getState, getRoomId, openLiveQrModal, sh
     lastOneId: null
   };
 
+  // Fate Punishment Wheel (懲罰輪盤) state
+  const wh = {
+    spinning: false,
+    angle: 0, // current rotation in radians
+    multiplier: 1, // 1, 2, 4... when landing on 悲劇大杯
+    targetId: '', // optional selected player id
+    lastResult: null, // { label, type, cups, totalCups, multiplierUsed, desc, targetName }
+    history: []
+  };
+
   function cleanupSubs() {
     unsubVotes?.(); unsubVotes = null;
     unsubPresses?.(); unsubPresses = null;
+    if (wheelRaf) { cancelAnimationFrame(wheelRaf); wheelRaf = null; }
+    wh.spinning = false;
   }
 
   function getActivePlayers() {
@@ -144,6 +169,18 @@ export function createPartyController({ getState, getRoomId, openLiveQrModal, sh
           ordered: nc.ordered.map(o => ({ id: o.id, seq: o.seq })),
           clashPair: nc.clashPair,
           lastOneId: nc.lastOneId
+        }
+      });
+      return;
+    }
+    if (activeMode === 'wheel') {
+      publishPartyState(roomId, {
+        activeGame: 'wheel',
+        wheel: {
+          spinning: wh.spinning,
+          multiplier: wh.multiplier,
+          targetName: wh.targetId ? playerById(wh.targetId).name : '現場受罰者',
+          lastResult: wh.lastResult
         }
       });
     }
@@ -356,6 +393,194 @@ export function createPartyController({ getState, getRoomId, openLiveQrModal, sh
     render();
   }
 
+  // ==================== FATE PUNISHMENT WHEEL LOGIC ====================
+  function drawWheelCanvas() {
+    const cv = document.getElementById('pgWheelCanvas');
+    if (!cv) return;
+    const ctx = cv.getContext('2d');
+    const size = cv.width;
+    const cx = size / 2;
+    const cy = size / 2;
+    const r = size / 2 - 18;
+    const n = WHEEL_SLICES.length;
+    const arc = (Math.PI * 2) / n;
+
+    ctx.clearRect(0, 0, size, size);
+
+    // Outer gold rim
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, cy, r + 12, 0, Math.PI * 2);
+    const rimGrad = ctx.createLinearGradient(0, 0, size, size);
+    rimGrad.addColorStop(0, '#FDE68A');
+    rimGrad.addColorStop(0.5, '#D97706');
+    rimGrad.addColorStop(1, '#FEF08A');
+    ctx.fillStyle = rimGrad;
+    ctx.fill();
+    ctx.restore();
+
+    // Rotating slices
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(wh.angle);
+
+    WHEEL_SLICES.forEach((sl, i) => {
+      const start = i * arc;
+      const end = start + arc;
+
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.arc(0, 0, r, start, end);
+      ctx.closePath();
+      ctx.fillStyle = sl.color;
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = 'rgba(255,255,255,0.28)';
+      ctx.stroke();
+
+      // Label text
+      ctx.save();
+      ctx.rotate(start + arc / 2);
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = '900 22px "Noto Sans TC", sans-serif';
+      ctx.shadowColor = 'rgba(0,0,0,0.45)';
+      ctx.shadowBlur = 6;
+      ctx.fillText(sl.short, r - 20, 0);
+      ctx.restore();
+    });
+
+    ctx.restore();
+
+    // Rim festive LED bulbs
+    for (let k = 0; k < 16; k++) {
+      const a = (k / 16) * Math.PI * 2;
+      const bx = cx + Math.cos(a) * (r + 6);
+      const by = cy + Math.sin(a) * (r + 6);
+      ctx.beginPath();
+      ctx.arc(bx, by, 4, 0, Math.PI * 2);
+      ctx.fillStyle = k % 2 === 0 ? '#FFFBEB' : '#F59E0B';
+      ctx.fill();
+    }
+
+    // Center cap
+    ctx.beginPath();
+    ctx.arc(cx, cy, 38, 0, Math.PI * 2);
+    ctx.fillStyle = '#0F172A';
+    ctx.fill();
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = '#F5D07A';
+    ctx.stroke();
+
+    ctx.fillStyle = '#F5D07A';
+    ctx.font = '900 20px "Noto Sans TC", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(wh.multiplier > 1 ? `×${wh.multiplier}` : 'GO', cx, cy + 1);
+  }
+
+  function spinWheel(power = 0.75) {
+    if (wh.spinning) return;
+    wh.spinning = true;
+    wh.lastResult = null;
+    pushPartyToCloud();
+    render();
+
+    const n = WHEEL_SLICES.length;
+    const arc = (Math.PI * 2) / n;
+    const startAngle = wh.angle;
+    const clampedPower = Math.max(0.35, Math.min(1, Number(power) || 0.75));
+    const extraTurns = (4 + Math.round(clampedPower * 4) + Math.floor(Math.random() * 2)) * Math.PI * 2;
+    const randomOffset = Math.random() * Math.PI * 2;
+    const totalDelta = extraTurns + randomOffset;
+    const duration = 3600 + Math.round(clampedPower * 1200);
+    const t0 = performance.now();
+    let lastSliceIdx = -1;
+
+    function step(now) {
+      const elapsed = now - t0;
+      const p = Math.min(1, elapsed / duration);
+      // Cubic ease-out
+      const ease = 1 - Math.pow(1 - p, 3);
+      wh.angle = startAngle + totalDelta * ease;
+      drawWheelCanvas();
+
+      // Pointer is at top (-PI/2 = 3*PI/2)
+      const norm = ((-Math.PI / 2 - wh.angle) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+      const curIdx = Math.floor(norm / arc) % n;
+      if (curIdx !== lastSliceIdx) {
+        lastSliceIdx = curIdx;
+        if (p < 0.98) SFX.tick();
+      }
+
+      if (p < 1) {
+        wheelRaf = requestAnimationFrame(step);
+        return;
+      }
+
+      wheelRaf = null;
+      wh.spinning = false;
+      const picked = WHEEL_SLICES[curIdx];
+      const targetName = wh.targetId ? playerById(wh.targetId).name : '現場受罰者';
+      const usedMult = wh.multiplier;
+
+      if (picked.type === 'lucky') {
+        wh.lastResult = {
+          label: '🍀 幸運空杯！跳過免喝！',
+          type: 'lucky',
+          cups: 0,
+          totalCups: 0,
+          multiplierUsed: usedMult,
+          desc: usedMult > 1
+            ? `太神啦！連 ×${usedMult} DOUBLE 都一起奇蹟逃過，直接跳過免喝！`
+            : picked.desc,
+          targetName
+        };
+        wh.multiplier = 1;
+        SFX.victory();
+      } else if (picked.type === 'double') {
+        wh.multiplier = Math.min(8, wh.multiplier * 2);
+        wh.lastResult = {
+          label: `💥 悲劇大杯！杯數 ×${wh.multiplier} DOUBLE！`,
+          type: 'double',
+          cups: 0,
+          totalCups: 0,
+          multiplierUsed: wh.multiplier,
+          desc: `下一次轉到的杯數直接乘以 ${wh.multiplier} 倍！請立刻再轉一次！`,
+          targetName
+        };
+        SFX.wrong();
+      } else {
+        const totalCups = Math.round(picked.cups * usedMult * 10) / 10;
+        wh.lastResult = {
+          label: usedMult > 1 ? `🥃 DOUBLE 生效！罰喝 ${totalCups} 杯！` : `🍻 ${picked.label}！`,
+          type: 'drink',
+          cups: picked.cups,
+          totalCups,
+          multiplierUsed: usedMult,
+          desc: usedMult > 1
+            ? `原本 ${picked.cups} 杯 × ${usedMult} 倍 ＝ 總共罰喝 ${totalCups} 杯！乾杯！`
+            : picked.desc,
+          targetName
+        };
+        wh.multiplier = 1;
+        SFX.bindLock();
+      }
+
+      wh.history.unshift({
+        targetName,
+        text: wh.lastResult.label
+      });
+      if (wh.history.length > 6) wh.history.length = 6;
+
+      pushPartyToCloud();
+      render();
+    }
+
+    wheelRaf = requestAnimationFrame(step);
+  }
+
   // ==================== RENDERING ====================
   function renderHub() {
     return `
@@ -384,6 +609,14 @@ export function createPartyController({ getState, getRoomId, openLiveQrModal, sh
             <p>12 支手機同時待命，不照順序依序按下 1 → 12！只要兩人在 0.45 秒內同時搶按就立刻響警報「強碰罰喝」，最後一位未出手也算輸！</p>
             <div class="pg-card-meta"><span>雲端毫秒同步</span><span>零規則門檻</span></div>
             <span class="pg-card-cta">進入數位眼色 Game →</span>
+          </article>
+
+          <article class="pg-card pg-card-wh" data-pg="open-wh">
+            <div class="pg-card-badge">🎡 幸運空杯 · 悲劇大杯 ×2</div>
+            <h2 class="display-title">命運懲罰輪盤</h2>
+            <p>輸家必轉！轉到幾杯就喝幾杯；轉到「🍀 幸運空杯」直接奇蹟跳過，轉到「💥 悲劇大杯」立刻啟動 DOUBLE 加倍再轉一次！</p>
+            <div class="pg-card-meta"><span>自動計算 DOUBLE 倍率</span><span>手機同步看結果</span></div>
+            <span class="pg-card-cta">進入命運懲罰輪盤 →</span>
           </article>
         </div>
       </div>
@@ -610,11 +843,165 @@ export function createPartyController({ getState, getRoomId, openLiveQrModal, sh
     `;
   }
 
+  function renderWheel() {
+    const players = getActivePlayers();
+    const res = wh.lastResult;
+    const resCls = res ? (res.type === 'lucky' ? 'is-lucky' : (res.type === 'double' ? 'is-double' : 'is-drink')) : '';
+
+    return `
+      <div class="pg-wrap">
+        <div class="pg-topbar">
+          <button type="button" class="back-pill" data-pg="back-hub">← 返回續攤大廳</button>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <span class="nav-pill">🎡 命運懲罰輪盤</span>
+            <button type="button" class="ap-btn" data-pg="qr">📱 連線 QR</button>
+          </div>
+        </div>
+
+        <div class="pg-panel pg-wheel-layout">
+          <div class="pg-wheel-stage">
+            <div class="pg-wheel-canvas-wrap">
+              <div class="pg-wheel-pointer" aria-hidden="true">▼</div>
+              <canvas id="pgWheelCanvas" width="520" height="520" class="pg-wheel-canvas"></canvas>
+            </div>
+
+            <div class="pg-lever-unit ${wh.spinning ? 'is-locked' : ''}" id="pgLeverUnit" aria-label="拉動拉桿啟動轉盤">
+              <div class="pg-lever-label">往下拉</div>
+              <div class="pg-lever-track" id="pgLeverTrack">
+                <div class="pg-lever-fill" id="pgLeverFill"></div>
+                <div class="pg-lever-stem" id="pgLeverStem"></div>
+                <button type="button" class="pg-lever-knob" id="pgLeverKnob" ${wh.spinning ? 'disabled' : ''} title="向下拉動轉動輪盤">
+                  <span>拉</span>
+                </button>
+              </div>
+              <div class="pg-lever-pct" id="pgLeverPct">${wh.spinning ? '轉動中' : '0%'}</div>
+            </div>
+          </div>
+
+          <div class="pg-wheel-side">
+            <div class="pg-kicker">DRINKING FATE WHEEL · 跨年命運轉盤</div>
+            <h2 style="margin:6px 0 8px;">${wh.multiplier > 1 ? `🔥 悲劇大杯 DOUBLE ×${wh.multiplier} 生效中！` : '誰要接受命運的審判？'}</h2>
+
+            <div class="pg-target-strip">
+              <button type="button" class="pg-target-pill ${!wh.targetId ? 'is-on' : ''}" data-pg="wh-target-" ${wh.spinning ? 'disabled' : ''}>🎲 不指定</button>
+              ${players.map(p => `
+                <button type="button" class="pg-target-pill ${wh.targetId === p.id ? 'is-on' : ''}" data-pg="wh-target-${esc(p.id)}" ${wh.spinning ? 'disabled' : ''}>
+                  ${esc(p.name)}
+                </button>
+              `).join('')}
+            </div>
+
+            ${res ? `
+              <div class="pg-wheel-result ${resCls}">
+                <div class="pg-wheel-res-who">${esc(res.targetName)} 轉出：</div>
+                <div class="pg-wheel-res-main">${esc(res.label)}</div>
+                <div class="pg-wheel-res-desc">${esc(res.desc)}</div>
+              </div>
+            ` : `
+              <div class="pg-wheel-result">
+                <div class="pg-wheel-res-desc">${wh.spinning ? '🎡 命運輪盤高速旋轉中…全場屏住呼吸！' : '🍀 幸運空杯＝直接跳過免喝 ｜ 💥 悲劇大杯＝杯數 DOUBLE 再轉一次！'}</div>
+              </div>
+            `}
+
+            <div class="pg-actions" style="justify-content:flex-start;">
+              <button type="button" class="ap-btn ap-btn-primary pg-big-btn" data-pg="wh-spin" ${wh.spinning ? 'disabled' : ''}>
+                ${wh.spinning ? '🎡 旋轉中…' : (wh.multiplier > 1 ? `💥 再轉一次（×${wh.multiplier} 加倍！）` : '🎡 啟動命運輪盤！')}
+              </button>
+              ${wh.multiplier > 1 && !wh.spinning ? `<button type="button" class="ap-btn" data-pg="wh-reset-mult">重置倍率</button>` : ''}
+            </div>
+
+            ${wh.history.length ? `
+              <div class="pg-wheel-hist">
+                <div class="pg-wheel-hist-title">最近轉盤紀錄</div>
+                ${wh.history.map(h => `<div class="pg-wheel-hist-row"><span>${esc(h.targetName)}</span><strong>${esc(h.text)}</strong></div>`).join('')}
+              </div>
+            ` : ''}
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  function bindWheelLever() {
+    const knob = document.getElementById('pgLeverKnob');
+    const track = document.getElementById('pgLeverTrack');
+    const fill = document.getElementById('pgLeverFill');
+    const stem = document.getElementById('pgLeverStem');
+    const pctEl = document.getElementById('pgLeverPct');
+    if (!knob || !track || wh.spinning) return;
+
+    const maxTravel = 112;
+    let dragging = false;
+    let startY = 0;
+    let curY = 0;
+
+    function applyOffset(y, animate = false) {
+      curY = Math.max(0, Math.min(maxTravel, y));
+      const ratio = curY / maxTravel;
+      knob.style.transition = animate ? 'transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1)' : 'none';
+      knob.style.transform = `translate(-50%, ${curY}px)`;
+      if (fill) {
+        fill.style.transition = animate ? 'height 0.35s ease' : 'none';
+        fill.style.height = `${Math.round(ratio * 100)}%`;
+      }
+      if (stem) {
+        stem.style.transition = animate ? 'height 0.35s ease' : 'none';
+        stem.style.height = `${22 + curY}px`;
+      }
+      if (pctEl) pctEl.textContent = `${Math.round(ratio * 100)}%`;
+    }
+
+    knob.addEventListener('pointerdown', (e) => {
+      if (wh.spinning) return;
+      e.preventDefault();
+      dragging = true;
+      startY = e.clientY - curY;
+      knob.setPointerCapture?.(e.pointerId);
+      knob.classList.add('is-dragging');
+    });
+
+    knob.addEventListener('pointermove', (e) => {
+      if (!dragging) return;
+      e.preventDefault();
+      applyOffset(e.clientY - startY, false);
+    });
+
+    function releaseLever() {
+      if (!dragging) return;
+      dragging = false;
+      knob.classList.remove('is-dragging');
+      const ratio = curY / maxTravel;
+      applyOffset(0, true);
+      if (ratio >= 0.35) {
+        SFX.click();
+        spinWheel(ratio);
+      } else if (ratio < 0.08) {
+        // Quick tap fallback: animate pull down then spin!
+        applyOffset(maxTravel * 0.8, true);
+        setTimeout(() => {
+          applyOffset(0, true);
+          SFX.click();
+          spinWheel(0.8);
+        }, 220);
+      }
+    }
+
+    knob.addEventListener('pointerup', releaseLever);
+    knob.addEventListener('pointercancel', releaseLever);
+  }
+
   function render() {
     if (!mountEl) return;
     if (activeMode === 'hub') mountEl.innerHTML = renderHub();
     else if (activeMode === 'undercover') mountEl.innerHTML = renderUndercover();
     else if (activeMode === 'nunchi') mountEl.innerHTML = renderNunchi();
+    else if (activeMode === 'wheel') {
+      mountEl.innerHTML = renderWheel();
+      requestAnimationFrame(() => {
+        drawWheelCanvas();
+        bindWheelLever();
+      });
+    }
   }
 
   mountEl?.addEventListener('click', (e) => {
@@ -641,6 +1028,29 @@ export function createPartyController({ getState, getRoomId, openLiveQrModal, sh
     if (act === 'open-nc') {
       activeMode = 'nunchi';
       resetNunchiReady();
+      return;
+    }
+    if (act === 'open-wh') {
+      cleanupSubs();
+      activeMode = 'wheel';
+      pushPartyToCloud();
+      render();
+      return;
+    }
+
+    // Wheel actions
+    if (act === 'wh-spin') { spinWheel(); return; }
+    if (act === 'wh-reset-mult') {
+      wh.multiplier = 1;
+      wh.lastResult = null;
+      pushPartyToCloud();
+      render();
+      return;
+    }
+    if (act.startsWith('wh-target-')) {
+      wh.targetId = act.slice(10);
+      pushPartyToCloud();
+      render();
       return;
     }
 

@@ -800,11 +800,29 @@ function renderParty() {
     return;
   }
 
+  if (activeGame === 'wheel' && party.wheel) {
+    const wh = party.wheel;
+    const res = wh.lastResult;
+    const icon = wh.spinning ? '🎡' : (res?.type === 'lucky' ? '🍀' : (res?.type === 'double' ? '💥' : '🍻'));
+    els.partyContent.innerHTML = `
+      <div class="play-card play-center ${res?.type === 'double' ? 'party-alert-clash' : ''}">
+        <div style="font-size:48px;">${icon}</div>
+        <div class="play-kicker">FATE WHEEL · 命運懲罰輪盤</div>
+        <h2 class="play-h2">${wh.spinning ? `${esc(wh.targetName)} 正在轉動輪盤…` : (res ? esc(res.label) : '等待大螢幕轉動輪盤')}</h2>
+        ${wh.multiplier > 1 ? `<div class="g4-team-pill" style="background:#9333ea;">🔥 目前倍率 ×${wh.multiplier} DOUBLE！</div>` : ''}
+        <p class="play-desc" style="margin-top:10px;">
+          ${wh.spinning ? '全場屏息以待！幸運空杯還是悲劇大杯？' : (res ? `${esc(res.targetName)}：${esc(res.desc)}` : '幸運空杯＝直接跳過免喝；悲劇大杯＝杯數 DOUBLE 再轉一次！')}
+        </p>
+      </div>
+    `;
+    return;
+  }
+
   els.partyContent.innerHTML = `
     <div class="play-card play-center">
       <div style="font-size:44px;">🍻</div>
       <h2 class="play-h2">續攤小遊戲待機中</h2>
-      <p class="play-desc">等主持人從底部點開「🍻 續攤遊戲（誰是臥底／數位眼色 Game）」後，這頁會自動同步開局！</p>
+      <p class="play-desc">等主持人從底部點開「🍻 續攤遊戲（誰是臥底／數位眼色 Game／命運懲罰輪盤）」後，這頁會自動同步開局！</p>
     </div>
   `;
 }
