@@ -625,3 +625,108 @@ body:has(.g3-live) {overflow:hidden;overscroll-behavior:none}
   .g3-live header small {font-size:10px}
   .g3-live output {font-size:28px}
 }
+
+/* ==================== GAME 03 FULL FACE ANSWER REVEAL ==================== */
+.g3-inline-btn.is-ready-reveal {
+  background: linear-gradient(135deg, #F5D07A, #D97706);
+  color: #161108;
+  border-color: #FEF08A;
+  box-shadow: 0 6px 18px rgba(245, 208, 122, 0.36);
+}
+.g3-inline-btn.is-revealed {
+  background: rgba(48, 209, 88, 0.2);
+  border-color: rgba(74, 222, 128, 0.55);
+  color: #86EFAC;
+}
+
+.g3-answer-photo-card {
+  width: 100%;
+  padding: 0;
+  border-radius: 18px;
+  overflow: hidden;
+  border: 2px solid rgba(245, 208, 122, 0.52);
+  background: #0b141c;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.34);
+  transition: transform 0.2s ease, border-color 0.2s ease;
+}
+.g3-answer-photo-card:hover {
+  transform: translateY(-2px);
+  border-color: #FEF08A;
+}
+.g3-answer-photo-card img {
+  width: 100%;
+  max-height: 280px;
+  object-fit: contain;
+  background: #090f15;
+  display: block;
+}
+.g3-answer-photo-cap {
+  padding: 10px 12px;
+  background: rgba(245, 208, 122, 0.14);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.g3-answer-photo-cap strong {
+  font-size: 14px;
+  color: #FEF08A;
+}
+.g3-answer-photo-cap span {
+  font-size: 11px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.78);
+}
+
+.g3-face-lightbox {
+  margin: auto;
+  padding: 0;
+  border: none;
+  background: transparent;
+  max-width: min(92vw, 720px);
+  max-height: 92dvh;
+  overflow: visible;
+}
+.g3-face-lightbox::backdrop {
+  background: rgba(4, 10, 14, 0.86);
+  backdrop-filter: blur(12px);
+}
+.g3-lb-inner {
+  border-radius: 24px;
+  overflow: hidden;
+  background: #0d1720;
+  border: 2px solid rgba(245, 208, 122, 0.5);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+  display: flex;
+  flex-direction: column;
+}
+.g3-lb-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 18px;
+  background: rgba(255, 255, 255, 0.05);
+  color: #FEF08A;
+  font-size: 17px;
+}
+.g3-lb-close {
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+  font-weight: 800;
+  cursor: pointer;
+}
+.g3-lb-inner img {
+  width: 100%;
+  max-height: 76dvh;
+  object-fit: contain;
+  background: #050a0f;
+  display: block;
+}

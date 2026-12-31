@@ -13,6 +13,10 @@ const MATCH_META = {
     title: '第一階段｜資格賽第一場',
     subtitle: '「誰才是真正的整形名醫？」勝者挺進三強，敗者落入敗部！',
     boardLabels: ['盲選人臉板 ①', '盲選人臉板 ②'],
+    faces: [
+      { board: '盲選人臉板 ①', name: '阿謙', src: './assets/game03/faces/q1-1-aqian.jpg' },
+      { board: '盲選人臉板 ②', name: '熱狗', src: './assets/game03/faces/q1-2-hotdog.jpg' }
+    ],
     nextKey: 'q2',
     nextLabel: '進入第二場資格賽 →'
   },
@@ -22,6 +26,10 @@ const MATCH_META = {
     title: '第一階段｜資格賽第二場',
     subtitle: '「誰才是真正的整形名醫？」勝者挺進三強，敗者落入敗部！',
     boardLabels: ['盲選人臉板 ①', '盲選人臉板 ②'],
+    faces: [
+      { board: '盲選人臉板 ①', name: '鄭玄', src: './assets/game03/faces/q2-1-zhengxuan.jpg' },
+      { board: '盲選人臉板 ②', name: '酥酥', src: './assets/game03/faces/q2-2-susu.jpg' }
+    ],
     nextKey: 'loser',
     nextLabel: '進入敗部排名賽 →'
   },
@@ -31,6 +39,10 @@ const MATCH_META = {
     title: '第二階段｜敗部排名賽',
     subtitle: '「手術可以失敗，但不能連執照都保不住！」勝者第 4 名，敗者第 5 名喝冠軍特調！',
     boardLabels: ['盲選人臉板 ①', '盲選人臉板 ②'],
+    faces: [
+      { board: '盲選人臉板 ①', name: '阿姍', src: './assets/game03/faces/loser-1-ashan.jpg' },
+      { board: '盲選人臉板 ②', name: '桑尼', src: './assets/game03/faces/loser-2-sunny.jpg' }
+    ],
     nextKey: 'final',
     nextLabel: '進入三強爭霸賽・萬胖歸宗 →'
   },
@@ -40,10 +52,20 @@ const MATCH_META = {
     title: '第三階段｜三強爭霸賽・萬胖歸宗',
     subtitle: '「看了這麼多年的胖子，你真的知道他的五官長在哪裡嗎？」三組盲選胖子型態一決高下！',
     boardLabels: ['胖子型態 ①', '胖子型態 ②', '胖子型態 ③'],
+    faces: [
+      { board: '胖子型態 ①', name: '胖子一', src: './assets/game03/faces/final-1-fat1.jpg' },
+      { board: '胖子型態 ②', name: '胖子二', src: './assets/game03/faces/final-2-fat2.jpg' },
+      { board: '胖子型態 ③', name: '胖子三', src: './assets/game03/faces/final-3-fat3.jpg' }
+    ],
     nextKey: null,
     nextLabel: '公布最終名次＆調酒配對 →'
   }
 };
+
+function faceForBoard(matchKey, boardLabel) {
+  const list = MATCH_META[matchKey]?.faces || [];
+  return list.find(f => f.board === boardLabel) || list[0] || null;
+}
 
 const esc = (v) => String(v ?? '')
   .replaceAll('&', '&amp;')
@@ -94,7 +116,8 @@ function createMatch(teamIds, boardLabels) {
     elapsedBaseMs: 0,
     startedAt: null,
     results,
-    tieOrder: []
+    tieOrder: [],
+    answerRevealed: false
   };
 }
 
@@ -596,6 +619,9 @@ function renderMatchView(session, players) {
           <button type="button" class="g3-inline-btn" data-g3="rotate-boards" ${!canSwap ? 'disabled' : ''}>🔄 輪換盲選板號</button>
           ${isFinal ? `<button type="button" class="g3-inline-btn" data-g3="swap-boards" ${canSwap ? '' : 'disabled'}>互換前兩隊板號</button>` : ''}
           <button type="button" class="g3-inline-btn" data-g3="speak-stage">🔊 播報本場語音</button>
+          <button type="button" class="g3-inline-btn ${match.answerRevealed ? 'is-revealed' : (rankInfo.ready ? 'is-ready-reveal' : '')}" data-g3="toggle-answer">
+            ${match.answerRevealed ? '🙈 隱藏原圖答案' : '📸 公布本場完整照片答案'}
+          </button>
         </div>
       </div>
 
@@ -621,6 +647,7 @@ function renderMatchView(session, players) {
         const team = teamMap[tid];
         const r = match.results[tid] || { attempts: 0, status: 'pending', timeSec: null, correctParts: null };
         const boardName = match.boards[tid] || '盲選板';
+        const faceAns = match.answerRevealed ? faceForBoard(key, boardName) : null;
         const rankPos = rankInfo.ready && !rankInfo.hasExactTie ? rankInfo.ordered.findIndex(x => x.tid === tid) + 1 : null;
         const isWinner = rankPos === 1;
         const needPartsPick = r.status === 'failed' && (r.correctParts === null || r.correctParts === undefined);
@@ -631,11 +658,21 @@ function renderMatchView(session, players) {
             style="--team-c:${team?.color || '#16A34A'};">
             <div class="g3-tc-head">
               <div class="g3-tc-title-wrap">
-                <span class="g3-board-pill ${isFinal ? 'is-fat' : ''}">🎭 ${esc(boardName)}</span>
+                <span class="g3-board-pill ${isFinal ? 'is-fat' : ''}">🎭 ${esc(boardName)}${faceAns ? ` · ${esc(faceAns.name)}` : ''}</span>
                 <h3 class="display-title g3-tc-name">${esc(team?.name || tid)}</h3>
               </div>
               ${rankPos ? `<span class="g3-rank-badge ${rankPos === 1 ? 'is-first' : ''}">${isFinal ? ['🥇 冠軍', '🥈 亞軍', '🥉 季軍'][rankPos - 1] : (rankPos === 1 ? (key === 'loser' ? '✅ 第 4 名' : '🏆 晉級三強') : (key === 'loser' ? '💀 第 5 名' : '⚔️ 落入敗部'))}</span>` : ''}
             </div>
+
+            ${faceAns ? `
+              <button type="button" class="g3-answer-photo-card" data-g3="zoom-face" data-face-src="${esc(faceAns.src)}" data-face-label="${esc(boardName)} · ${esc(faceAns.name)}">
+                <img src="${esc(faceAns.src)}" alt="${esc(faceAns.name)} 完整照片" />
+                <div class="g3-answer-photo-cap">
+                  <strong>📸 完整原圖解答：${esc(faceAns.name)}</strong>
+                  <span>點擊放大對照五官</span>
+                </div>
+              </button>
+            ` : ''}
 
             <div class="g3-tc-members">
               ${(team?.memberIds || []).map(pid => {
@@ -1064,6 +1101,47 @@ export function bindPuzzleStage(root, session, { players, voice, save, render, f
           ? './assets/game03/loser-round.mp3'
           : (p.activeMatch === 'final' ? './assets/game03/finals.mp3' : './assets/game03/surgery-go.mp3');
         voice?.playFile(src, '本場賽程播報');
+        return;
+      }
+
+      if (act === 'toggle-answer') {
+        const m = getMatch();
+        if (!m) return;
+        const anyActivity = Boolean(m.elapsedBaseMs || m.teamIds.some(id => m.results[id]?.attempts > 0));
+        if (!m.answerRevealed && !anyActivity && !confirm('本場尚未開始計時，提前公布會讓大家看到完整照片答案！確定要現在顯示嗎？')) {
+          return;
+        }
+        m.answerRevealed = !m.answerRevealed;
+        if (m.answerRevealed) SFX.bindLock();
+        else SFX.click();
+        save();
+        render();
+        return;
+      }
+
+      if (act === 'zoom-face') {
+        const src = btn.dataset.faceSrc;
+        const lbl = btn.dataset.faceLabel || '完整照片解答';
+        if (!src) return;
+        const dlg = document.createElement('dialog');
+        dlg.className = 'g3-face-lightbox';
+        dlg.innerHTML = `
+          <div class="g3-lb-inner">
+            <div class="g3-lb-head">
+              <strong>📸 ${esc(lbl)}</strong>
+              <button type="button" class="g3-lb-close" aria-label="關閉">✕ 關閉</button>
+            </div>
+            <img src="${esc(src)}" alt="${esc(lbl)}" />
+          </div>
+        `;
+        dlg.addEventListener('click', (ev) => {
+          if (ev.target === dlg || ev.target.closest('.g3-lb-close')) {
+            dlg.close();
+            dlg.remove();
+          }
+        });
+        document.body.append(dlg);
+        dlg.showModal();
         return;
       }
 
